@@ -1,0 +1,1 @@
+-- No production seed records are provided. UI preview records are explicitly labelled demo data.
