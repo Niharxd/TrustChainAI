@@ -20,6 +20,9 @@ import './App.css'
 
 const RiskTrendChart = lazy(() => import('./components/dashboard/RiskTrendChart'))
 const RiskDistributionChart = lazy(() => import('./components/dashboard/RiskDistributionChart'))
+const SuppliersWorkspace = lazy(() => import('./pages/SuppliersWorkspace').then(({ SuppliersWorkspace: Component }) => ({ default: Component })))
+const ProcurementCasesWorkspace = lazy(() => import('./pages/ProcurementCasesWorkspace').then(({ ProcurementCasesWorkspace: Component }) => ({ default: Component })))
+const EvidenceWorkspace = lazy(() => import('./pages/EvidenceWorkspace').then(({ EvidenceWorkspace: Component }) => ({ default: Component })))
 const currentYear = new Date().getFullYear()
 
 type Theme = 'light' | 'dark'
@@ -145,7 +148,9 @@ function AppShell({
   const [searchOpen, setSearchOpen] = useState(false)
   const [actionOpen, setActionOpen] = useState(false)
   const detail = location.pathname.startsWith('/suppliers/') ? {
-    title: 'Supplier overview', eyebrow: 'Procurement', description: 'Review supplier identity, risk signals and evidence coverage.',
+    title: 'Supplier overview', eyebrow: 'Procurement', description: 'Review supplier identity and organization contact information.',
+  } : location.pathname.startsWith('/cases/') ? {
+    title: 'Procurement case', eyebrow: 'Procurement', description: 'Review supplier, scope and human-led case status.',
   } : pageDetails[location.pathname] ?? pageDetails['/']
   const navSuffix = demoMode ? '?demo=1' : ''
   const profileName = typeof session?.user.user_metadata.full_name === 'string'
@@ -221,24 +226,24 @@ function AppShell({
           {demoMode && <div className="demo-banner"><span><span className="demo-dot" />Demo workspace</span><span>Illustrative data only · no records are saved</span><button onClick={() => navigate('/sign-in')}><X size={14} /> Exit preview</button></div>}
           {organizationNotice && <div className="form-message success organization-notice" role="status"><Check size={15} /><span>{organizationNotice}</span><button type="button" aria-label="Dismiss organization notice" onClick={onDismissOrganizationNotice}><X size={14} /></button></div>}
           {!isSupabaseConfigured && !demoMode && <div className="connection-banner"><span><AlertTriangle size={15} />Workspace not connected</span><span>Add Supabase credentials to load organisation data or make changes.</span><Link to="/settings">Setup guide <ArrowRight size={13} /></Link></div>}
-          <PageHeader detail={detail} onAction={() => setActionOpen(true)} />
-          <PageContent pathname={location.pathname} demoMode={demoMode} />
+          <PageHeader detail={detail} demoMode={demoMode} onAction={() => setActionOpen(true)} />
+          <PageContent pathname={location.pathname} demoMode={demoMode} organizationId={organization?.id} />
           {actionOpen && <ActionDialog pathname={location.pathname} onClose={() => setActionOpen(false)} />}
-          <footer className="page-footer"><span>TrustChain AI <b>·</b> Decision intelligence, with evidence.</span><span>Day 1 foundation <i /> {demoMode ? 'Preview environment' : 'Secure workspace'}</span></footer>
+          <footer className="page-footer"><span>TrustChain AI <b>·</b> Decision intelligence, with evidence.</span><span>Evidence workflows <i /> {demoMode ? 'Preview environment' : 'Secure workspace'}</span></footer>
         </div>
       </main>
     </div>
   )
 }
 
-function PageHeader({ detail, onAction }: { detail: { title: string; eyebrow: string; description: string }; onAction: () => void }) {
+function PageHeader({ detail, demoMode, onAction }: { detail: { title: string; eyebrow: string; description: string }; demoMode: boolean; onAction: () => void }) {
   const location = useLocation()
   const actions: Record<string, string> = {
     '/suppliers': 'Add supplier', '/cases': 'Create case', '/evidence': 'Upload evidence',
     '/policies': 'New policy',
   }
   const path = location.pathname
-  const action = actions[path]
+  const action = actions[path] && (demoMode || path === '/policies') ? actions[path] : undefined
   return (
     <div className="page-header">
       <div><p className="eyebrow">{detail.eyebrow}</p><h1>{detail.title}</h1><p className="page-description">{detail.description}</p></div>
@@ -263,12 +268,15 @@ function ActionDialog({ pathname, onClose }: { pathname: string; onClose: () => 
   </div>
 }
 
-function PageContent({ pathname, demoMode }: { pathname: string; demoMode: boolean }) {
-  if (pathname.startsWith('/suppliers/')) return <SupplierDetailPage pathname={pathname} demoMode={demoMode} />
+function PageContent({ pathname, demoMode, organizationId }: { pathname: string; demoMode: boolean; organizationId?: string }) {
+  if (pathname.startsWith('/suppliers/')) return demoMode
+    ? <SupplierDetailPage pathname={pathname} demoMode />
+    : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
+  if (pathname.startsWith('/cases/') && !demoMode) return <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/' || pathname === '/analytics') return <DashboardPage demoMode={demoMode} analytics={pathname === '/analytics'} />
-  if (pathname === '/suppliers') return <SuppliersPage demoMode={demoMode} />
-  if (pathname === '/cases') return <CasesPage demoMode={demoMode} />
-  if (pathname === '/evidence') return <EvidencePage demoMode={demoMode} />
+  if (pathname === '/suppliers') return demoMode ? <SuppliersPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
+  if (pathname === '/cases') return demoMode ? <CasesPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
+  if (pathname === '/evidence') return demoMode ? <EvidencePage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><EvidenceWorkspace organizationId={organizationId} /></Suspense>
   if (pathname === '/conflicts') return <ConflictsPage demoMode={demoMode} />
   if (pathname === '/evidence-graph') return <GraphPage />
   if (pathname === '/decisions') return <DecisionsPage demoMode={demoMode} />
@@ -278,6 +286,10 @@ function PageContent({ pathname, demoMode }: { pathname: string; demoMode: boole
   if (pathname === '/policies') return <PoliciesPage />
   if (pathname === '/settings') return <SettingsPage />
   return <EmptyState title="This page is being prepared" description="The workspace navigation is ready; this area will be available in a future milestone." />
+}
+
+function WorkflowPageLoading() {
+  return <div className="workflow-state" role="status"><span className="spinner" />Loading secure workflow…</div>
 }
 
 function DashboardPage({ demoMode, analytics }: { demoMode: boolean; analytics: boolean }) {
@@ -440,7 +452,7 @@ function PoliciesPage() {
 
 function SettingsPage() {
   return <div className="settings-grid"><section className="panel settings-nav"><p className="settings-label">Workspace sections</p><div className="selected"><Building2 size={16} />Organisation</div><div><Users size={16} />Profile <small>Planned</small></div><div><Sun size={16} />Appearance</div><div><LockKeyhole size={16} />Security <small>Planned</small></div><div><Layers3 size={16} />Integrations <small>Planned</small></div></section>
-    <section className="panel settings-content"><PanelHeading title="Organisation settings" subtitle="Workspace profile and connection status" /><div className="setting-item"><div><b>Organisation name</b><span>Workspace display name</span></div><input value="Not configured" readOnly aria-label="Organisation name" /></div><div className="setting-item"><div><b>Database connection</b><span>Supabase URL and public anon key</span></div><span className={`connection-status ${isSupabaseConfigured ? 'connected' : ''}`}><i />{isSupabaseConfigured ? 'Configured' : 'Not connected'}</span></div><div className="setting-item"><div><b>AI provider</b><span>Server-side integration only · planned</span></div><span className="connection-status"><i />Not connected</span></div><div className="settings-help"><LockKeyhole size={17} /><span>Credentials are configured through local environment variables. Service-role keys and Gemini API keys must never be exposed in the browser.</span></div></section></div>
+    <section className="panel settings-content"><PanelHeading title="Organisation settings" subtitle="Workspace profile and connection status" /><div className="setting-item"><div><b>Organisation name</b><span>Workspace display name</span></div><input value="Not configured" readOnly aria-label="Organisation name" /></div><div className="setting-item"><div><b>Database connection</b><span>Supabase URL and public anon key</span></div><span className={`connection-status ${isSupabaseConfigured ? 'connected' : ''}`}><i />{isSupabaseConfigured ? 'Configured' : 'Not connected'}</span></div><div className="setting-item"><div><b>AI provider</b><span>Supabase Edge Function · server-side secret</span></div><span className="connection-status"><i />Deployment required</span></div><div className="settings-help"><LockKeyhole size={17} /><span>Credentials are configured through local environment variables. Service-role keys and Gemini API keys must never be exposed in the browser.</span></div></section></div>
 }
 
 function FeatureNote({ title, text, icon }: { title: string; text: string; icon: ReactNode }) {

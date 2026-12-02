@@ -1,10 +1,10 @@
 # TrustChain AI
 
-TrustChain AI is an AI-powered procurement decision-intelligence foundation. It is designed to evaluate suppliers using traceable evidence, deterministic policy rules and human-reviewed recommendations. AI document interpretation is a future server-side milestone; AI never autonomously approves a supplier.
+TrustChain AI is a procurement decision-intelligence platform for organization-scoped supplier records, procurement cases, private evidence and human-reviewed extraction. AI-generated claims retain page and quotation provenance; they are not verified facts and never autonomously approve suppliers.
 
-## Day 1 status
+## Day 2 status
 
-**Foundation implemented; not production-connected or deployed.** The app shell, responsive design system, initial destination pages, Supabase client/auth wiring, initial tenant-scoped schema, private evidence bucket policies, and project documentation are in place. No Supabase credentials are included. Preview records are illustrative and labelled as demo data; no demo writes are simulated.
+**Workflow implementation prepared; external services are not configured or deployed from this repository.** Supplier and case CRUD, private PDF upload, PDF.js page-text extraction, an authenticated Gemini Edge Function, strict claim validation and evidence review are implemented. The Supabase migrations and Edge Function must be applied/deployed to use live records. The labelled development preview remains static, illustrative and read-only.
 
 | Area | Status |
 | --- | --- |
@@ -12,9 +12,14 @@ TrustChain AI is an AI-powered procurement decision-intelligence foundation. It 
 | Branded responsive shell, themes, route navigation | Implemented |
 | All 13 navigation destinations | Initial layouts implemented |
 | Supabase typed client and auth flows | Implemented; requires project credentials |
-| PostgreSQL schema, RLS and private storage policies | Migration prepared; not applied or penetration-tested |
-| Supplier/case/policy forms | UI prepared; saving is deliberately disabled |
-| PDF processing, Gemini, deterministic evaluation | Not implemented |
+| PostgreSQL schema, RLS and private storage policies | Migrations prepared; not applied or penetration-tested |
+| Supplier management | Organization-scoped create, list, search, filter, sort, detail and edit |
+| Procurement cases | Organization-scoped create, list, filter, detail and edit; supplier ownership constrained by database |
+| PDF evidence | Private organization-scoped upload, 20 MiB limit, progress, metadata and signed viewing |
+| PDF text extraction | PDF.js extracts page-numbered text; scanned PDFs fail visibly because OCR is not available |
+| Gemini evidence extraction | Server-side Edge Function implemented; deploy and configure `GEMINI_API_KEY` before use |
+| Evidence claims | Strict Zod validation, source-quote/page checks, organization-scoped persistence and human review |
+| Deterministic evaluation | Not implemented; no automatic approval or risk decisions |
 | Cloudflare Pages deployment | Prepared; not deployed |
 
 ## Technology
@@ -34,12 +39,15 @@ public/
 src/
   app/                      Auth provider
   components/ui/            Shared UI primitives
-  lib/                      Supabase, environment and evidence-file helpers
+  lib/                      Supabase, validation, PDF extraction and evidence contracts
+  pages/                    Authenticated supplier, case and evidence workflows
+  services/                 Tenant-scoped Supabase data operations
   types/                    Database TypeScript types
   App.tsx                   Routes, application shell and initial page layouts
   App.css                   Theme tokens and responsive interface styles
 supabase/
-  migrations/               Initial PostgreSQL schema, RLS and storage policies
+  migrations/               Initial and additive workflow schema migrations
+  functions/                Authenticated Gemini evidence extraction Edge Function
   seed.sql                  Intentionally contains no demo database records
 tests/
   security/                 Storage-input / tenant-path helper checks
@@ -69,9 +77,11 @@ The app starts at the Vite local URL. With no Supabase values, protected applica
 
 1. Create a Supabase project and configure its Auth email settings and allowed redirect URLs.
 2. Copy the project URL and public `anon` key into `.env.local` as `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY`.
-3. Link the Supabase CLI to the project and apply `supabase/migrations/202612010001_initial_schema.sql` using your normal migration workflow (for example, `supabase db push`).
-4. Confirm the migration, RLS policies and private `supplier-evidence` bucket in a non-production project before onboarding real data.
-5. Create initial organisation and owner membership through a trusted administrative process. Browser-side organisation creation and membership grants are intentionally not permitted by this initial migration.
+3. Link the Supabase CLI to the project and apply both migrations using `supabase db push`. The second migration adds supplier contact/tax fields, case details and evidence metadata/text fields, maps legacy `onboarding` suppliers to `pending_review`, and restricts the existing bucket to private PDF-only uploads.
+4. Deploy the Edge Function with `supabase functions deploy extract-evidence`. Its JWT verification remains enabled.
+5. Configure the Gemini key only as a server-side Edge Function secret: `supabase secrets set GEMINI_API_KEY=<your-key>`. Optionally set `GEMINI_MODEL` (defaults to `gemini-2.5-flash`). Never use a `VITE_GEMINI_API_KEY` variable.
+6. Confirm the migrations, function deployment, RLS policies and private `supplier-evidence` bucket in a non-production project before onboarding real data.
+7. Create an organization through the existing authenticated onboarding RPC. The app does not directly create membership rows or accept a browser-supplied user/role.
 
 The app does not contain real credentials or a service-role key. Do not put service-role keys or Gemini API keys in `VITE_*` variables. See [SECURITY.md](docs/SECURITY.md) and [DATABASE.md](docs/DATABASE.md).
 
@@ -90,14 +100,12 @@ npm run preview     # serve the production build locally
 
 Cloudflare Pages can build this Vite application with `npm run build` and publish `dist`. Set the two Supabase public environment values in the Pages project. The `public/_redirects` file configures SPA route fallback. The app has not been deployed or verified against a Cloudflare account.
 
-## Current limitations and next milestone
+## Current limitations
 
 - Supabase credentials, project, migration application, email configuration and organization provisioning are external setup steps.
-- UI list content exists only in the explicitly labelled development preview. Connected data queries and write workflows are not implemented.
+- Connected supplier/case/evidence workflows require the migrations and Supabase project configuration above.
 - The password-reset request is wired; the reset-token password-update screen is not complete.
-- Storage upload is disabled in the UI. The bucket restrictions, member-scoped policies, path helper and file validation foundation are prepared.
 - Demo evidence and metrics are not live records or risk calculations.
-- No Gemini API integration, document processing, conflict detection, deterministic risk evaluation, cryptographic audit verification or decision replay is implemented.
-- Automated database/RLS tests, production security review and deployment verification remain outstanding.
-
-**Day 2:** configure a non-production Supabase project; apply and inspect the migration; implement safe first-organization provisioning and organization context; add authenticated supplier and case reads/writes; then add storage upload/download flows and integration tests against two isolated organizations.
+- Gemini extraction requires deployment and a valid server-side API key. Real extraction has not been run against a configured provider in this repository session.
+- OCR for scanned/image-only PDFs, conflict detection, deterministic risk evaluation, cryptographic audit verification and decision replay are not implemented.
+- Automated database/RLS integration tests, production security review and deployment verification remain outstanding.

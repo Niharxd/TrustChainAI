@@ -19,6 +19,8 @@ describe('evidence storage input assumptions', () => {
 
   it('enforces the supported type and file-size user experience rules', () => {
     expect(validateEvidenceFile({ name: 'evidence.pdf', size: 12, type: 'application/pdf' })).toBeNull()
+    expect(validateEvidenceFile({ name: 'evidence.txt', size: 12, type: 'application/pdf' })).toContain('PDF')
+    expect(validateEvidenceFile({ name: 'evidence.pdf', size: 12, type: 'text/plain' })).toContain('PDF')
     expect(validateEvidenceFile({ name: 'script.exe', size: 12, type: 'application/octet-stream' }))
       .toContain('Choose a PDF')
     expect(validateEvidenceFile({ name: 'large.pdf', size: MAX_EVIDENCE_FILE_SIZE + 1, type: 'application/pdf' }))

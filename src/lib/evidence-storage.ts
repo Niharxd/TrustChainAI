@@ -1,15 +1,9 @@
 export const MAX_EVIDENCE_FILE_SIZE = 20 * 1024 * 1024
 
-const allowedMimeTypes = new Set([
-  'application/pdf',
-  'application/vnd.openxmlformats-officedocument.wordprocessingml.document',
-  'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
-  'image/jpeg',
-  'image/png',
-])
+const allowedMimeTypes = new Set(['application/pdf'])
 
 export function validateEvidenceFile(file: Pick<File, 'name' | 'size' | 'type'>): string | null {
-  if (!allowedMimeTypes.has(file.type)) return 'Choose a PDF, DOCX, XLSX, JPEG, or PNG file.'
+  if (!allowedMimeTypes.has(file.type) || !file.name.toLowerCase().endsWith('.pdf')) return 'Choose a PDF document.'
   if (file.size <= 0) return 'The selected file is empty.'
   if (file.size > MAX_EVIDENCE_FILE_SIZE) return 'Files must be 20 MB or smaller.'
   return null

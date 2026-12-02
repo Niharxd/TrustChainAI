@@ -29,8 +29,12 @@ export interface Database {
           organization_id: string
           name: string
           registration_number: string | null
+          tax_identification_number: string | null
           country_code: string | null
-          status: 'active' | 'inactive' | 'onboarding'
+          contact_name: string | null
+          contact_email: string | null
+          contact_phone: string | null
+          status: 'active' | 'inactive' | 'onboarding' | 'pending_review'
         }
       >
       procurement_cases: Table<
@@ -38,6 +42,10 @@ export interface Database {
           organization_id: string
           supplier_id: string
           title: string
+          description: string | null
+          category: string | null
+          estimated_contract_value: number | null
+          currency: string
           status: 'draft' | 'in_review' | 'completed' | 'on_hold'
         }
       >
@@ -47,8 +55,13 @@ export interface Database {
           supplier_id: string | null
           procurement_case_id: string | null
           storage_path: string
+          file_name: string
+          mime_type: string
+          file_size_bytes: number
           document_type: string
           extraction_status: 'pending' | 'processing' | 'completed' | 'failed'
+          extracted_content: Json | null
+          extraction_error: string | null
           expires_at: string | null
         }
       >

@@ -9,16 +9,18 @@
 - RLS distinguishes `owner`/`admin`, `analyst`, and `viewer`. Viewers are read-only; analysts can create/update operational supplier, case and evidence data; destructive operations and policy administration are restricted to owners/admins.
 - Decision policy definitions are immutable after creation (new versions are separate rows); only owner/admin activation changes are permitted. Policies cannot be deleted by authenticated users.
 - `decisions` and `decision_traces` are read-only to authenticated clients and require a trusted server writer. Trace and audit rows have no client insert/update/delete grants or RLS policies; audit events are member-readable only.
-- `supplier-evidence` is a private bucket with a 20 MiB limit and MIME allowlist. All members may read their organization's objects; analyst/admin/owner may upload or update; only admin/owner may delete. Policies enforce both organization path and role.
+- `supplier-evidence` remains private, is limited to 20 MiB and PDF MIME type, and retains member/role checks on organization-prefixed paths. All members may read within their organization; analyst/admin/owner may upload or update; only admin/owner may delete associated records. Analysts may delete only same-organization objects without a matching evidence metadata record to clean up failed uploads.
+- The Gemini Edge Function uses the caller's authenticated anon-key client and RLS for document reads, claim writes and status updates; it does not use a service-role key. Gemini secrets are read only from Edge Function environment variables.
+- Extracted claims are schema-validated and their source quotations are checked against the extracted text for the cited page before persistence. Extraction confidence is not truth verification; claims require human review.
 - Browser file checks are defense-in-depth UX, never authorization. The private bucket policy is the server-side access boundary.
 
 ## Not security-verified
 
-The migration has not been applied, reviewed against a live Supabase project, or exercised by cross-tenant integration tests. No production security certification or penetration test has been performed. Member invitations/role administration, password-reset completion, upload flows, trusted decision/trace/audit writers and retention controls remain future work.
+The migrations and Edge Function have not been deployed or exercised against a live Supabase project. No production security certification or penetration test has been performed. Member invitations/role administration, password-reset completion, trusted decision/trace/audit writers and retention controls remain future work.
 
 Before real supplier data is used:
 
-1. Apply the migration to a disposable Supabase project and inspect effective RLS and Storage policies.
+1. Apply both migrations to a disposable Supabase project and inspect effective RLS and Storage policies.
 2. Create two organizations and test that users cannot read, write, update, delete or obtain signed URLs for another organization's records/objects.
 3. Implement an audited, least-privilege invitation and membership-management path; never accept arbitrary organization IDs or roles as authorization.
 4. Implement trusted server-side writers for decision outputs, traces and audit events, and test that browser clients cannot forge or mutate them.
