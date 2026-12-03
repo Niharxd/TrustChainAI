@@ -48,4 +48,13 @@ describe('application routes and preview', () => {
     expect(screen.getByRole('dialog')).toBeInTheDocument()
     expect(screen.getByRole('button', { name: 'Save' })).toBeDisabled()
   })
+
+  it('does not present illustrative conflicts as live evidence intelligence', async () => {
+    const user = userEvent.setup()
+    render(<MemoryRouter initialEntries={['/?demo=1']}><App /></MemoryRouter>)
+
+    await user.click(screen.getByRole('link', { name: 'Conflict centre' }))
+    expect(await screen.findByText(/organization could not be verified/i)).toBeInTheDocument()
+    expect(screen.queryByText('Insurance coverage differs')).not.toBeInTheDocument()
+  })
 })

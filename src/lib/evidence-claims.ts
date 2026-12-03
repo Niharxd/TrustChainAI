@@ -2,13 +2,18 @@ import { z } from 'zod'
 
 export const claimTypeSchema = z.enum([
   'supplier_legal_name',
+  'registered_address',
   'registration_number',
   'tax_identification_number',
   'certificate_name',
   'certificate_number',
+  'certificate_status',
   'issue_date',
   'expiry_date',
+  'financial_year',
+  'reporting_period',
   'declared_annual_revenue',
+  'delivery_performance',
   'insurance_coverage',
   'compliance_statement',
   'other',

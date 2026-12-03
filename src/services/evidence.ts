@@ -31,6 +31,13 @@ export async function listEvidenceClaims(organizationId: string, documentId: str
   return data
 }
 
+export async function listEvidenceClaimsForOrganization(organizationId: string): Promise<EvidenceClaim[]> {
+  const { data, error } = await getClient().from('evidence_claims')
+    .select('*').eq('organization_id', organizationId).order('created_at', { ascending: true })
+  if (error) throwServiceError('Unable to load extracted claims', error)
+  return data
+}
+
 export async function uploadPdfWithProgress(
   organizationId: string,
   supplierId: string,

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { geminiExtractionSchema, quoteAppearsOnPage } from '../../src/lib/evidence-claims'
+import { extractedClaimSchema, geminiExtractionSchema, quoteAppearsOnPage } from '../../src/lib/evidence-claims'
 
 describe('structured evidence extraction response validation', () => {
   const requiredNullClaims = [
@@ -50,5 +50,16 @@ describe('structured evidence extraction response validation', () => {
   it('checks that a supporting quotation is present on the cited page', () => {
     expect(quoteAppearsOnPage('Registration number: REG-204', 'Registration   number: REG-204')).toBe(true)
     expect(quoteAppearsOnPage('REG-205', 'Registration number: REG-204')).toBe(false)
+  })
+
+  it('accepts optional evidence-intelligence claim types without requiring them in every document', () => {
+    expect(extractedClaimSchema.safeParse({
+      claim_type: 'registered_address',
+      value: '10 High Street',
+      source_page: 2,
+      source_quote: 'Registered address: 10 High Street',
+      confidence: 0.9,
+    }).success).toBe(true)
+    expect(geminiExtractionSchema.safeParse({ claims: requiredNullClaims }).success).toBe(true)
   })
 })

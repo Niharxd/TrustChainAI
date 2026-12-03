@@ -23,6 +23,7 @@ const RiskDistributionChart = lazy(() => import('./components/dashboard/RiskDist
 const SuppliersWorkspace = lazy(() => import('./pages/SuppliersWorkspace').then(({ SuppliersWorkspace: Component }) => ({ default: Component })))
 const ProcurementCasesWorkspace = lazy(() => import('./pages/ProcurementCasesWorkspace').then(({ ProcurementCasesWorkspace: Component }) => ({ default: Component })))
 const EvidenceWorkspace = lazy(() => import('./pages/EvidenceWorkspace').then(({ EvidenceWorkspace: Component }) => ({ default: Component })))
+const EvidenceIntelligenceWorkspace = lazy(() => import('./pages/EvidenceIntelligenceWorkspace').then(({ EvidenceIntelligenceWorkspace: Component }) => ({ default: Component })))
 const currentYear = new Date().getFullYear()
 
 type Theme = 'light' | 'dark'
@@ -59,7 +60,7 @@ const pageDetails: Record<string, { title: string; eyebrow: string; description:
   '/cases': { title: 'Procurement cases', eyebrow: 'Procurement', description: 'Track sourcing activity from intake through human review.' },
   '/evidence': { title: 'Evidence centre', eyebrow: 'Intelligence', description: 'A clear view of documents, provenance and evidence freshness.' },
   '/conflicts': { title: 'Conflict centre', eyebrow: 'Intelligence', description: 'Investigate contradictions across supplier-submitted evidence.' },
-  '/evidence-graph': { title: 'Evidence graph', eyebrow: 'Intelligence', description: 'Trace the relationships between evidence, claims, policies and decisions.' },
+  '/evidence-graph': { title: 'Evidence graph', eyebrow: 'Intelligence', description: 'Trace supplier, case, source document, claim and finding relationships.' },
   '/decisions': { title: 'Decision workspace', eyebrow: 'Decision intelligence', description: 'Review explainable recommendations before a human makes the call.' },
   '/simulator': { title: 'Decision simulator', eyebrow: 'Decision intelligence', description: 'Explore how evidence changes may affect a future risk assessment.' },
   '/replay': { title: 'Decision replay', eyebrow: 'Decision intelligence', description: 'Reconstruct a decision from its evidence, policy and review history.' },
@@ -172,8 +173,8 @@ function AppShell({
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
       <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
         <Link to={`/${navSuffix}`} className="brand-lockup" aria-label="TrustChain AI dashboard">
-          <img src="/branding/trustchain-icon.svg" alt="" className="brand-icon" />
-          {!collapsed && <span className="brand-name">TrustChain <b>AI</b></span>}
+          <img src="/branding/trustchain-icon.png" alt="" className="brand-icon" />
+          <img src="/branding/trustchain-wordmark.png" alt="" className="brand-wordmark" />
         </Link>
         <button className="org-switcher" type="button" disabled title="Organisation switching will be available after workspace setup">
           <span className="org-avatar"><Building2 size={16} /></span>
@@ -187,7 +188,6 @@ function AppShell({
                 <Link key={path} to={`${path}${navSuffix}`} onClick={() => setMobileOpen(false)}
                   className={`nav-link ${location.pathname === path || (path === '/suppliers' && location.pathname.startsWith('/suppliers/')) ? 'active' : ''}`} title={collapsed ? label : undefined}>
                   <Icon size={17} strokeWidth={1.8} /><span>{label}</span>
-                  {path === '/conflicts' && !collapsed && <span className="nav-count">3</span>}
                 </Link>
               ))}
             </div>
@@ -277,8 +277,8 @@ function PageContent({ pathname, demoMode, organizationId }: { pathname: string;
   if (pathname === '/suppliers') return demoMode ? <SuppliersPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/cases') return demoMode ? <CasesPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/evidence') return demoMode ? <EvidencePage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><EvidenceWorkspace organizationId={organizationId} /></Suspense>
-  if (pathname === '/conflicts') return <ConflictsPage demoMode={demoMode} />
-  if (pathname === '/evidence-graph') return <GraphPage />
+  if (pathname === '/conflicts') return <Suspense fallback={<WorkflowPageLoading />}><EvidenceIntelligenceWorkspace key={organizationId ?? 'no-organization'} organizationId={organizationId} view="findings" /></Suspense>
+  if (pathname === '/evidence-graph') return <Suspense fallback={<WorkflowPageLoading />}><EvidenceIntelligenceWorkspace key={organizationId ?? 'no-organization'} organizationId={organizationId} view="graph" /></Suspense>
   if (pathname === '/decisions') return <DecisionsPage demoMode={demoMode} />
   if (pathname === '/simulator') return <SimulatorPage />
   if (pathname === '/replay') return <ReplayPage />
@@ -404,17 +404,6 @@ function EvidencePage({ demoMode }: { demoMode: boolean }) {
     </section><FeatureNote title="AI extraction is not connected" text="Document interpretation and structured extraction are planned for a future milestone. No files are sent to third-party AI services." icon={<LockKeyhole size={19} />} /></div>
 }
 
-function ConflictsPage({ demoMode }: { demoMode: boolean }) {
-  return <div className="content-stack"><section className="metric-grid compact"><MetricCard title="Open conflicts" value={demoMode ? '03' : '—'} change="2 require attention" icon={<GitBranch size={18} />} trend="warning" /><MetricCard title="Resolved this month" value={demoMode ? '12' : '—'} change="Human-reviewed outcomes" icon={<Check size={18} />} trend="positive" /></section>
-    <section className="panel table-panel"><PanelHeading title="Investigation queue" subtitle="Compare claims and their source documents before resolving" />
-    {demoMode ? <div className="conflict-list">{[['Insurance coverage differs', 'Cedar Peak Energy', 'High', '2 sources'], ['Registration number mismatch', 'Meridian Components', 'Medium', '3 sources'], ['Certification expiry date', 'Northstar Logistics', 'Low', '2 sources']].map(([title, supplier, severity, sources]) => <div className="conflict-card" key={title}><span className={`severity-mark ${severity.toLowerCase()}`}><AlertTriangle size={16} /></span><div className="conflict-copy"><b>{title}</b><span>{supplier} · {sources}</span></div><span className={`risk-pill ${severity.toLowerCase()}`}><i />{severity}</span><span className="future-action">Resolution workflow · planned</span></div>)}</div> : <EmptyState title="No conflict records available" description="Connect your workspace to populate the investigation queue." icon={<GitBranch size={24} />} />}
-    </section><FeatureNote title="Review before resolution" text="Conflicts are a signal for human investigation, not an automatic rejection. Source provenance will be preserved." icon={<Shield size={19} />} /></div>
-}
-
-function GraphPage() {
-  return <section className="graph-empty"><div className="graph-illustration"><div className="graph-line line-a" /><div className="graph-line line-b" /><div className="graph-line line-c" /><span className="graph-node node-a"><FileText size={17} /></span><span className="graph-node node-b"><Users size={17} /></span><span className="graph-node node-c"><ShieldCheck size={18} /></span><span className="graph-node node-d"><GitBranch size={17} /></span><span className="graph-node node-e"><ClipboardCheck size={17} /></span><span className="graph-node node-f"><Fingerprint size={17} /></span></div><p className="eyebrow">Evidence relationship graph</p><h2>Every decision has a story.</h2><p>Evidence, claims, policy checks and decisions will connect into a traceable relationship graph. No relationships are shown until verified records exist.</p><span className="coming-chip"><span />Prepared for a future milestone</span></section>
-}
-
 function DecisionsPage({ demoMode }: { demoMode: boolean }) {
   return <div className="content-stack"><div className="decision-banner"><span><Shield size={20} /></span><div><b>Recommendations inform. People decide.</b><p>Every outcome requires a human review. Automatic supplier approval is not supported.</p></div><span className="decision-pill"><span />Human review required</span></div>
     <section className="panel table-panel"><PanelHeading title="Decision queue" subtitle="Risk signals with policy and evidence context" />
@@ -512,7 +501,7 @@ function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-password' }) 
     }
   }
 
-  return <div className="auth-layout"><section className="auth-aside"><Link to="/" className="brand-lockup"><img src="/branding/trustchain-icon.svg" alt="" className="brand-icon" /><span className="brand-name">TrustChain <b>AI</b></span></Link><div className="auth-quote"><span className="quote-mark">“</span><h1>Better decisions<br />start with better<br /><em>evidence.</em></h1><p>Procurement intelligence you can explain, trust and trace.</p><div className="auth-feature"><ShieldCheck size={17} /><span>Human-led decisions. Transparent by design.</span></div></div><div className="auth-aside-footer">© {currentYear} TrustChain AI <span>·</span> Decision intelligence</div></section>
+  return <div className="auth-layout"><section className="auth-aside"><Link to="/" className="brand-lockup" aria-label="TrustChain AI home"><img src="/branding/trustchain-wordmark.png" alt="" className="brand-wordmark" /></Link><div className="auth-quote"><span className="quote-mark">“</span><h1>Better decisions<br />start with better<br /><em>evidence.</em></h1><p>Procurement intelligence you can explain, trust and trace.</p><div className="auth-feature"><ShieldCheck size={17} /><span>Human-led decisions. Transparent by design.</span></div></div><div className="auth-aside-footer">© {currentYear} TrustChain AI <span>·</span> Decision intelligence</div></section>
     <section className="auth-main"><div className="auth-top"><span>{connected ? 'Secure workspace access' : 'Your procurement workspace'}</span><ThemeToggle /></div><div className="auth-card">
       <span className="auth-eyebrow">{isReset ? 'ACCOUNT RECOVERY' : isSignUp ? 'GET STARTED' : 'WELCOME BACK'}</span><h2>{isReset ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to your workspace'}</h2><p className="auth-description">{isReset ? 'We’ll send a secure reset link to your email.' : isSignUp ? 'Create an account to set up your secure workspace.' : 'Enter your credentials to continue to TrustChain AI.'}</p>
       {!connected && !isReset && <div className="auth-connection"><AlertTriangle size={15} /><span>Supabase is not connected. Authentication is unavailable until configured.</span></div>}

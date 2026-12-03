@@ -61,8 +61,7 @@ export function OrganizationOnboardingPage({ themeToggle }: { themeToggle: React
     <div className="auth-layout onboarding-layout">
       <section className="auth-aside onboarding-aside">
         <div className="brand-lockup">
-          <img src="/branding/trustchain-icon.svg" alt="" className="brand-icon" />
-          <span className="brand-name">TrustChain <b>AI</b></span>
+          <img src="/branding/trustchain-wordmark.png" alt="TrustChain AI" className="brand-wordmark" />
         </div>
         <div className="auth-quote">
           <span className="quote-mark">“</span>
