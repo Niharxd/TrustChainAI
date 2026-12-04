@@ -162,14 +162,35 @@ export async function createEvidenceDocumentUrl(storagePath: string): Promise<st
   return data.signedUrl
 }
 
-export async function requestGeminiExtraction(documentId: string): Promise<void> {
-  const { error } = await getClient().functions.invoke('extract-evidence', { body: { documentId } })
+export async function requestGeminiExtraction(
+  documentId: string,
+  options: { reprocess?: boolean } = {},
+): Promise<void> {
+  const { error } = await getClient().functions.invoke('extract-evidence', {
+    body: { documentId, ...(options.reprocess ? { reprocess: true } : {}) },
+  })
   if (!error) return
   let message = error.message
   if (error.context instanceof Response) {
     try {
-      const body = await error.context.clone().json() as { error?: unknown }
+      const body = await error.context.clone().json() as {
+        error?: unknown
+        validationIssues?: unknown
+      }
       if (typeof body.error === 'string') message = body.error
+      if (Array.isArray(body.validationIssues)) {
+        const diagnostics = body.validationIssues
+          .filter((item): item is { code: string; path: string; expected: string; receivedType: string } =>
+            item !== null
+            && typeof item === 'object'
+            && 'code' in item && typeof item.code === 'string'
+            && 'path' in item && typeof item.path === 'string'
+            && 'expected' in item && typeof item.expected === 'string'
+            && 'receivedType' in item && typeof item.receivedType === 'string')
+          .slice(0, 20)
+          .map((item) => `${item.path} (${item.code}): expected ${item.expected}, received ${item.receivedType}`)
+        if (diagnostics.length) message += ` Validation issues: ${diagnostics.join('; ')}`
+      }
     } catch {
       message = error.message
     }

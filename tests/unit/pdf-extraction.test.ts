@@ -29,4 +29,18 @@ describe('PDF text extraction page boundaries', () => {
   it('identifies documents without selectable page text', () => {
     expect(hasExtractableText([{ page_number: 1, text: ' ' }, { page_number: 2, text: '' }])).toBe(false)
   })
+
+  it('keeps the explicit 92% on-time delivery statement on page 4', async () => {
+    const sourceText = 'Delivery performance: 92% on-time.'
+    const pages = await extractPagesFromDocument({
+      numPages: 4,
+      getPage: async (pageNumber) => ({
+        getTextContent: async () => ({
+          items: pageNumber === 4 ? [{ str: sourceText }] : [],
+        }),
+      }),
+    })
+
+    expect(pages[3]).toEqual({ page_number: 4, text: sourceText })
+  })
 })

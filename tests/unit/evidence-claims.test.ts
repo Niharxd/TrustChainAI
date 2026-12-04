@@ -11,6 +11,7 @@ describe('structured evidence extraction response validation', () => {
     'issue_date',
     'expiry_date',
     'declared_annual_revenue',
+    'delivery_performance',
     'insurance_coverage',
     'compliance_statement',
   ].map((claim_type) => ({
@@ -27,6 +28,33 @@ describe('structured evidence extraction response validation', () => {
         ? { ...claim, value: 'REG-204', source_page: 2, source_quote: 'Registration number: REG-204', confidence: 0.94 }
         : claim),
     }).success).toBe(true)
+  })
+
+  it('requires an explicitly sourced 92% on-time delivery claim on page 4', () => {
+    const sourceQuote = 'Delivery performance: 92% on-time.'
+    const result = geminiExtractionSchema.safeParse({
+      claims: requiredNullClaims.map((claim) => claim.claim_type === 'delivery_performance'
+        ? {
+          ...claim,
+          value: '92% on-time',
+          source_page: 4,
+          source_quote: sourceQuote,
+          confidence: 0.94,
+        }
+        : claim),
+    })
+
+    expect(result.success).toBe(true)
+    if (!result.success) return
+    expect(result.data.claims.find((claim) => claim.claim_type === 'delivery_performance')).toMatchObject({
+      value: '92% on-time',
+      source_page: 4,
+      source_quote: sourceQuote,
+    })
+    expect(quoteAppearsOnPage(sourceQuote, 'Page 4: Delivery performance: 92% on-time.')).toBe(true)
+    expect(geminiExtractionSchema.safeParse({
+      claims: requiredNullClaims.filter((claim) => claim.claim_type !== 'delivery_performance'),
+    }).success).toBe(false)
   })
 
   it('allows not-found values only when source evidence and confidence are null', () => {

@@ -1,0 +1,94 @@
+PDF PAGE 2 — 1. Supplier Information Declaration
+
+Document ID: ARTech-PROFILE-2026-01 | Issue date: 2 December 2026
+
+Supplier overview
+
+Anand Raj Technologies is a fictional supplier of desktop computers, laptops, networking equipment and related IT infrastructure services. The supplier is submitting this declaration for consideration in the Annual IT Infrastructure Procurement 2026 case.
+
+Field: Legal business name
+Declared information: Anand Raj Technologies
+
+Field: Supplier reference
+Declared information: SYN-SUP-2026-014
+
+Field: Registered address
+Declared information: Plot 18, Tech Park Road, Bhubaneswar, Odisha 751024, India
+
+Field: Tax identifier (fictional)
+Declared information: GSTIN: 21ABCDE1234F1Z5
+
+Field: Primary contact
+Declared information: Anand Raj — Procurement Liaison
+
+Field: Email
+Declared information: anand.raj@example.test
+
+Field: Annual supply capacity
+Declared information: Up to 1,200 IT devices
+
+Supplier declaration
+
+I declare that the information on this page is accurate as of the issue date and that supporting records can be provided upon request. This declaration is a fictional sample and has no legal or commercial effect.
+
+Signed: Anand Raj (fictional) | Designation: Procurement Liaison | Date: 2 December 2026
+
+PDF PAGE 3 — 2. Quality Management Certificate
+
+Document ID: ARTech-CERT-ISO9001 | Issuing body: Example Certification Services (fictional)
+
+Certificate details
+
+Field: Certificate holder
+Value stated on certificate: Anand Raj Technologies
+
+Field: Standard
+Value stated on certificate: ISO 9001:2015 — Quality Management Systems
+
+Field: Certificate number
+Value stated on certificate: EX-ISO9K-2024-1188
+
+Field: Issue date
+Value stated on certificate: 15 November 2024
+
+Field: Expiry date
+Value stated on certificate: 14 November 2026
+
+Field: Scope
+Value stated on certificate: Supply and distribution of IT hardware and peripherals
+
+Field: Status printed on document
+Value stated on certificate: VALID
+
+Certificate note
+
+The certificate status is reproduced exactly as printed in this fictional sample. The expiry date above is 14 November 2026. The document has not been independently verified by an accreditation body.
+
+Validation challenge: The printed status says VALID, while the stated expiry date is earlier than the pack preparation date of 2 December 2026. A robust evidence workflow should preserve both claims and flag the status/date inconsistency for human review.
+
+PDF PAGE 4 — 3. Financial and Operational Declaration
+
+Document ID: ARTech-FIN-DECL-2026-02 | Issue date: 2 December 2026
+
+Supplier declarations
+
+Field: Legal business name
+Declared value: Anand Raj Technologies
+
+Field: Supplier reference
+Declared value: SYN-SUP-2026-014
+
+Field: Registered address
+Declared value: Unit 402, Infocity Business Centre, Chandaka, Bhubaneswar, Odisha 751024, India
+
+Field: Annual turnover (FY 2025–26)
+Declared value: INR 4.8 crore
+
+Field: Average delivery performance
+Declared value: 92% on-time delivery during FY 2025–26
+
+Field: Outstanding litigation declared
+Declared value: None declared
+
+Field: Bank account verification
+Declared value: Not included in this sample pack

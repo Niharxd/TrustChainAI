@@ -26,3 +26,6 @@ enable_signup = true
 [auth.email]
 enable_signup = true
 enable_confirmations = true
+
+[functions.decision-workflow]
+verify_jwt = true

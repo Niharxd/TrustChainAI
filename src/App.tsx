@@ -24,6 +24,11 @@ const SuppliersWorkspace = lazy(() => import('./pages/SuppliersWorkspace').then(
 const ProcurementCasesWorkspace = lazy(() => import('./pages/ProcurementCasesWorkspace').then(({ ProcurementCasesWorkspace: Component }) => ({ default: Component })))
 const EvidenceWorkspace = lazy(() => import('./pages/EvidenceWorkspace').then(({ EvidenceWorkspace: Component }) => ({ default: Component })))
 const EvidenceIntelligenceWorkspace = lazy(() => import('./pages/EvidenceIntelligenceWorkspace').then(({ EvidenceIntelligenceWorkspace: Component }) => ({ default: Component })))
+const DecisionWorkspace = lazy(() => import('./pages/DecisionWorkspace').then(({ DecisionWorkspace: Component }) => ({ default: Component })))
+const PolicyWorkspace = lazy(() => import('./pages/PolicyWorkspace').then(({ PolicyWorkspace: Component }) => ({ default: Component })))
+const AuditLedgerWorkspace = lazy(() => import('./pages/AuditLedgerWorkspace').then(({ AuditLedgerWorkspace: Component }) => ({ default: Component })))
+const RiskSimulatorWorkspace = lazy(() => import('./pages/RiskSimulatorWorkspace').then(({ RiskSimulatorWorkspace: Component }) => ({ default: Component })))
+const DecisionReplayWorkspace = lazy(() => import('./pages/DecisionReplayWorkspace').then(({ DecisionReplayWorkspace: Component }) => ({ default: Component })))
 const currentYear = new Date().getFullYear()
 
 type Theme = 'light' | 'dark'
@@ -227,7 +232,7 @@ function AppShell({
           {organizationNotice && <div className="form-message success organization-notice" role="status"><Check size={15} /><span>{organizationNotice}</span><button type="button" aria-label="Dismiss organization notice" onClick={onDismissOrganizationNotice}><X size={14} /></button></div>}
           {!isSupabaseConfigured && !demoMode && <div className="connection-banner"><span><AlertTriangle size={15} />Workspace not connected</span><span>Add Supabase credentials to load organisation data or make changes.</span><Link to="/settings">Setup guide <ArrowRight size={13} /></Link></div>}
           <PageHeader detail={detail} demoMode={demoMode} onAction={() => setActionOpen(true)} />
-          <PageContent pathname={location.pathname} demoMode={demoMode} organizationId={organization?.id} />
+          <PageContent pathname={location.pathname} demoMode={demoMode} organizationId={organization?.id} organizationRole={organization?.role} />
           {actionOpen && <ActionDialog pathname={location.pathname} onClose={() => setActionOpen(false)} />}
           <footer className="page-footer"><span>TrustChain AI <b>·</b> Decision intelligence, with evidence.</span><span>Evidence workflows <i /> {demoMode ? 'Preview environment' : 'Secure workspace'}</span></footer>
         </div>
@@ -243,7 +248,7 @@ function PageHeader({ detail, demoMode, onAction }: { detail: { title: string; e
     '/policies': 'New policy',
   }
   const path = location.pathname
-  const action = actions[path] && (demoMode || path === '/policies') ? actions[path] : undefined
+  const action = actions[path] && demoMode ? actions[path] : undefined
   return (
     <div className="page-header">
       <div><p className="eyebrow">{detail.eyebrow}</p><h1>{detail.title}</h1><p className="page-description">{detail.description}</p></div>
@@ -268,7 +273,12 @@ function ActionDialog({ pathname, onClose }: { pathname: string; onClose: () => 
   </div>
 }
 
-function PageContent({ pathname, demoMode, organizationId }: { pathname: string; demoMode: boolean; organizationId?: string }) {
+function PageContent({ pathname, demoMode, organizationId, organizationRole }: {
+  pathname: string
+  demoMode: boolean
+  organizationId?: string
+  organizationRole?: string
+}) {
   if (pathname.startsWith('/suppliers/')) return demoMode
     ? <SupplierDetailPage pathname={pathname} demoMode />
     : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
@@ -276,14 +286,14 @@ function PageContent({ pathname, demoMode, organizationId }: { pathname: string;
   if (pathname === '/' || pathname === '/analytics') return <DashboardPage demoMode={demoMode} analytics={pathname === '/analytics'} />
   if (pathname === '/suppliers') return demoMode ? <SuppliersPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/cases') return demoMode ? <CasesPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
-  if (pathname === '/evidence') return demoMode ? <EvidencePage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><EvidenceWorkspace organizationId={organizationId} /></Suspense>
+  if (pathname === '/evidence') return demoMode ? <EvidencePage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><EvidenceWorkspace organizationId={organizationId} organizationRole={organizationRole} /></Suspense>
   if (pathname === '/conflicts') return <Suspense fallback={<WorkflowPageLoading />}><EvidenceIntelligenceWorkspace key={organizationId ?? 'no-organization'} organizationId={organizationId} view="findings" /></Suspense>
   if (pathname === '/evidence-graph') return <Suspense fallback={<WorkflowPageLoading />}><EvidenceIntelligenceWorkspace key={organizationId ?? 'no-organization'} organizationId={organizationId} view="graph" /></Suspense>
-  if (pathname === '/decisions') return <DecisionsPage demoMode={demoMode} />
-  if (pathname === '/simulator') return <SimulatorPage />
-  if (pathname === '/replay') return <ReplayPage />
-  if (pathname === '/audit') return <AuditPage demoMode={demoMode} />
-  if (pathname === '/policies') return <PoliciesPage />
+  if (pathname === '/decisions') return demoMode ? <DecisionsPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><DecisionWorkspace organizationId={organizationId} role={organizationRole} /></Suspense>
+  if (pathname === '/simulator') return demoMode ? <SimulatorPage /> : <Suspense fallback={<WorkflowPageLoading />}><RiskSimulatorWorkspace organizationId={organizationId} /></Suspense>
+  if (pathname === '/replay') return <Suspense fallback={<WorkflowPageLoading />}><DecisionReplayWorkspace key={organizationId ?? 'no-organization'} organizationId={organizationId} /></Suspense>
+  if (pathname === '/audit') return demoMode ? <AuditPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><AuditLedgerWorkspace organizationId={organizationId} /></Suspense>
+  if (pathname === '/policies') return demoMode ? <PoliciesPage /> : <Suspense fallback={<WorkflowPageLoading />}><PolicyWorkspace organizationId={organizationId} role={organizationRole} /></Suspense>
   if (pathname === '/settings') return <SettingsPage />
   return <EmptyState title="This page is being prepared" description="The workspace navigation is ready; this area will be available in a future milestone." />
 }
@@ -415,17 +425,6 @@ function SimulatorPage() {
   return <div className="content-stack"><div className="feature-note"><span className="feature-icon"><SlidersHorizontal size={19} /></span><div><b>Scenario exploration is a design preview</b><p>No risk calculations run in this interface. Deterministic policy evaluation will be implemented in a later milestone.</p></div></div>
     <div className="simulator-grid"><section className="panel simulator-controls"><h2>Scenario inputs</h2><p>Adjustable evidence conditions</p>{[['Evidence coverage', 'Current', '—'], ['Open conflicts', 'Current', '—'], ['Expired documents', 'Current', '—']].map(([label, current, value]) => <div className="scenario-row" key={label}><div><b>{label}</b><span>{current} state</span></div><span className="scenario-value">{value}</span></div>)}<button className="button button-secondary" disabled><SlidersHorizontal size={15} />Configure scenario · Coming later</button></section>
       <section className="panel simulator-result"><div className="result-placeholder"><span><BarChart3 size={22} /></span><h2>Compare before and after</h2><p>Once deterministic policy evaluation is connected, this space will show transparent score deltas and their contributing evidence.</p></div></section></div></div>
-}
-
-function ReplayPage() {
-  const events = [
-    ['Evidence submitted', 'Supplier documents received and linked to this case.', FileText],
-    ['Evidence extraction', 'Structured claims will be recorded with document and page provenance.', FileCheck2],
-    ['Conflict investigation', 'Conflicting claims and human resolution will appear in sequence.', GitBranch],
-    ['Policy evaluation', 'Versioned deterministic policy inputs will be preserved.', ShieldCheck],
-    ['Human review', 'Final reviewer and outcome will complete the decision timeline.', Users],
-  ] as const
-  return <section className="panel replay-panel"><PanelHeading title="Decision timeline" subtitle="A replayable record, built from original evidence and policy versions" /><div className="timeline">{events.map(([title, description, Icon], index) => <div className={`timeline-item ${index === 0 ? 'current' : ''}`} key={title}><div className="timeline-marker"><Icon size={15} /></div><div><span className="timeline-step">0{index + 1} · {index === 0 ? 'ENTRY POINT' : 'PREPARED'}</span><h3>{title}</h3><p>{description}</p></div><span className="timeline-state">{index === 0 ? 'Awaiting data' : 'Future milestone'}</span></div>)}</div></section>
 }
 
 function AuditPage({ demoMode }: { demoMode: boolean }) {

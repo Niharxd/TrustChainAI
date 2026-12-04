@@ -28,6 +28,7 @@ const requiredClaimTypes = [
   'issue_date',
   'expiry_date',
   'declared_annual_revenue',
+  'delivery_performance',
   'insurance_coverage',
   'compliance_statement',
 ] as const
@@ -39,31 +40,47 @@ export const extractedClaimSchema = z.object({
   source_quote: z.string().min(1).max(4000).nullable(),
   confidence: z.number().min(0).max(1).nullable(),
 }).strict().superRefine((claim, context) => {
-  if (claim.value === null && (claim.source_page !== null || claim.source_quote !== null || claim.confidence !== null)) {
-    context.addIssue({ code: 'custom', message: 'Not-found claims must not include source evidence or confidence.' })
+  if (claim.value === null) {
+    if (claim.source_page !== null) {
+      context.addIssue({ code: 'custom', path: ['source_page'], message: 'Not-found claim must not include a source page.' })
+    }
+    if (claim.source_quote !== null) {
+      context.addIssue({ code: 'custom', path: ['source_quote'], message: 'Not-found claim must not include a source quote.' })
+    }
+    if (claim.confidence !== null) {
+      context.addIssue({ code: 'custom', path: ['confidence'], message: 'Not-found claim must not include confidence.' })
+    }
   }
-  if (claim.value !== null && (!claim.source_page || !claim.source_quote || claim.confidence === null)) {
-    context.addIssue({ code: 'custom', message: 'Found claims require page provenance, a source quotation, and confidence.' })
+  if (claim.value !== null) {
+    if (claim.source_page === null) {
+      context.addIssue({ code: 'custom', path: ['source_page'], message: 'Found claim requires a source page.' })
+    }
+    if (claim.source_quote === null) {
+      context.addIssue({ code: 'custom', path: ['source_quote'], message: 'Found claim requires a source quote.' })
+    }
+    if (claim.confidence === null) {
+      context.addIssue({ code: 'custom', path: ['confidence'], message: 'Found claim requires confidence.' })
+    }
   }
 })
 
 export const geminiExtractionSchema = z.object({
-  claims: z.array(extractedClaimSchema),
+  claims: z.array(extractedClaimSchema).max(500),
 }).strict().superRefine(({ claims }, context) => {
   const foundTypes = new Set<string>()
-  for (const claim of claims) {
+  for (const [index, claim] of claims.entries()) {
     if (claim.claim_type === 'other' && claim.value === null) {
-      context.addIssue({ code: 'custom', message: 'Additional claims must include an extracted value.' })
+      context.addIssue({ code: 'custom', path: ['claims', index, 'value'], message: 'Additional claims must include an extracted value.' })
     }
     if (claim.claim_type === 'other') continue
     if (foundTypes.has(claim.claim_type)) {
-      context.addIssue({ code: 'custom', message: `Duplicate claim type: ${claim.claim_type}.` })
+      context.addIssue({ code: 'custom', path: ['claims', index, 'claim_type'], message: `Duplicate claim type: ${claim.claim_type}.` })
     }
     foundTypes.add(claim.claim_type)
   }
   for (const claimType of requiredClaimTypes) {
     if (!foundTypes.has(claimType)) {
-      context.addIssue({ code: 'custom', message: `Missing required claim type: ${claimType}.` })
+      context.addIssue({ code: 'custom', path: ['claims'], message: `Missing required claim type: ${claimType}.` })
     }
   }
 })

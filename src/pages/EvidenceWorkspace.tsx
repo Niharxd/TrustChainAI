@@ -19,7 +19,7 @@ type ActiveUpload = {
   totalPages: number
 }
 
-export function EvidenceWorkspace({ organizationId }: { organizationId?: string }) {
+export function EvidenceWorkspace({ organizationId, organizationRole }: { organizationId?: string; organizationRole?: string }) {
   const [documents, setDocuments] = useState<EvidenceDocument[]>([])
   const [suppliers, setSuppliers] = useState<Supplier[]>([])
   const [cases, setCases] = useState<ProcurementCase[]>([])
@@ -83,19 +83,21 @@ export function EvidenceWorkspace({ organizationId }: { organizationId?: string 
     setFile(selected)
   }
 
-  async function processAiExtraction(documentId: string) {
+  async function processAiExtraction(documentId: string, options: { reprocess?: boolean } = {}) {
     if (!organizationId) throw new Error('Your organization could not be verified.')
     setActiveUpload((current) => current ? { ...current, stage: 'ai' } : current)
     setRunningDocumentId(documentId)
     try {
-      await requestGeminiExtraction(documentId)
+      await requestGeminiExtraction(documentId, options)
     } catch (reason) {
       const message = reason instanceof Error ? reason.message : 'AI extraction failed.'
-      try {
-        await markExtractionFailed(organizationId, documentId, message)
-      } catch (saveError) {
-        const detail = saveError instanceof Error ? saveError.message : 'Unable to save extraction status.'
-        throw new Error(`${message} ${detail}`)
+      if (!options.reprocess) {
+        try {
+          await markExtractionFailed(organizationId, documentId, message)
+        } catch (saveError) {
+          const detail = saveError instanceof Error ? saveError.message : 'Unable to save extraction status.'
+          throw new Error(`${message} ${detail}`)
+        }
       }
       throw reason
     } finally {
@@ -190,6 +192,22 @@ export function EvidenceWorkspace({ organizationId }: { organizationId?: string 
     }
   }
 
+  async function reprocessAi(document: EvidenceDocument) {
+    const confirmed = window.confirm(
+      'Re-extract claims from the saved page text? On success, the current claim rows will be replaced atomically. Saved assessments and historical audit entries will not be changed; a new audit event will be appended.',
+    )
+    if (!confirmed) return
+    setUploadError('')
+    try {
+      await processAiExtraction(document.id, { reprocess: true })
+      setSuccessNotice('Evidence claims were re-extracted. Saved assessments and historical audit entries were preserved.')
+      await refresh()
+    } catch (reason) {
+      setUploadError(reason instanceof Error ? reason.message : 'Evidence re-extraction failed.')
+      await refresh()
+    }
+  }
+
   return <div className="content-stack">
     <section className="panel evidence-intake">
       {successNotice && <div className="form-message success workflow-notice" role="status"><span>{successNotice}</span><button type="button" aria-label="Dismiss notification" onClick={() => setSuccessNotice('')}><X size={14} /></button></div>}
@@ -212,19 +230,21 @@ export function EvidenceWorkspace({ organizationId }: { organizationId?: string 
       {error ? <div className="workflow-state error-state" role="alert"><b>Evidence records could not be loaded</b><span>{error}</span><button className="button button-secondary" onClick={() => { setLoading(true); void refresh() }}>Retry</button></div>
         : loading ? <div className="workflow-state" role="status"><span className="spinner" />Loading evidence…</div>
           : visibleDocuments.length === 0 ? <div className="workflow-empty"><FileText size={22} /><h3>{documents.length ? 'No documents match this search' : 'No evidence uploaded yet'}</h3><p>{documents.length ? 'Try another document name or supplier.' : 'Upload a supplier PDF to extract page-level text and review evidence claims.'}</p></div>
-            : <div className="evidence-review-list">{visibleDocuments.map((document) => <EvidenceReviewCard key={document.id} document={document} organizationId={organizationId} supplier={suppliers.find((item) => item.id === document.supplier_id)} caseTitle={cases.find((item) => item.id === document.procurement_case_id)?.title} busy={runningDocumentId === document.id} onRetry={() => void retryAi(document)} />)}</div>}
+            : <div className="evidence-review-list">{visibleDocuments.map((document) => <EvidenceReviewCard key={document.id} document={document} organizationId={organizationId} supplier={suppliers.find((item) => item.id === document.supplier_id)} caseTitle={cases.find((item) => item.id === document.procurement_case_id)?.title} busy={runningDocumentId === document.id} canReprocess={organizationRole === 'owner' || organizationRole === 'admin'} onRetry={() => void retryAi(document)} onReprocess={() => void reprocessAi(document)} />)}</div>}
     </section>
     <div className="feature-note"><span className="feature-icon"><AlertTriangle size={18} /></span><div><b>AI output is not proof</b><p>Confidence indicates the model’s extraction certainty only. Inspect the quoted source and original document before using a claim.</p></div></div>
   </div>
 }
 
-function EvidenceReviewCard({ document, organizationId, supplier, caseTitle, busy, onRetry }: {
+function EvidenceReviewCard({ document, organizationId, supplier, caseTitle, busy, canReprocess, onRetry, onReprocess }: {
   document: EvidenceDocument
   organizationId?: string
   supplier?: Supplier
   caseTitle?: string
   busy: boolean
+  canReprocess: boolean
   onRetry: () => void
+  onReprocess: () => void
 }) {
   const [expanded, setExpanded] = useState(false)
   const [claims, setClaims] = useState<EvidenceClaim[]>([])
@@ -282,7 +302,7 @@ function EvidenceReviewCard({ document, organizationId, supplier, caseTitle, bus
       </div>
     </div>
     {expanded && <div className="evidence-review-detail">
-      <div className="evidence-review-actions"><button className="button button-secondary" onClick={() => void openOriginal()}><ExternalLink size={14} />View original PDF</button>{document.extraction_status === 'failed' && hasText && <button className="button button-secondary" onClick={onRetry} disabled={busy}>{busy ? <><LoaderCircle size={14} className="spin" />Extracting…</> : 'Retry AI extraction'}</button>}</div>
+      <div className="evidence-review-actions"><button className="button button-secondary" onClick={() => void openOriginal()}><ExternalLink size={14} />View original PDF</button>{canReprocess && hasText && claims.length > 0 && ['completed', 'failed'].includes(document.extraction_status) && <button className="button button-secondary" onClick={onReprocess} disabled={busy || loadingClaims}>{busy ? <><LoaderCircle size={14} className="spin" />Re-extracting…</> : 'Re-extract claims'}</button>}{document.extraction_status === 'failed' && hasText && !loadingClaims && claims.length === 0 && <button className="button button-secondary" onClick={onRetry} disabled={busy}>{busy ? <><LoaderCircle size={14} className="spin" />Extracting…</> : 'Retry AI extraction'}</button>}</div>
       {openError && <p className="field-error" role="alert">{openError}</p>}
       {document.extraction_status === 'failed' && document.extraction_error && <div className="extraction-error" role="alert"><AlertTriangle size={15} /><span>{document.extraction_error}</span></div>}
       <div className="extraction-progress-message">{document.extraction_status === 'processing' && <><LoaderCircle className="spin" size={14} />AI extraction in progress…</>}{document.extraction_status === 'completed' && <><Check size={14} />Extraction completed · review each claim against its source</>}</div>

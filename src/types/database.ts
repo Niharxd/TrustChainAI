@@ -88,9 +88,12 @@ export interface Database {
         Timestamped & {
           organization_id: string
           name: string
+          description: string
+          category: string
           version: number
           rules: Json
           is_active: boolean
+          effective_at: string
         }
       >
       decisions: Table<
@@ -125,6 +128,47 @@ export interface Database {
         event_hash: string | null
         created_at: string
       }>
+      risk_assessments: Table<{
+        id: string
+        organization_id: string
+        supplier_id: string
+        procurement_case_id: string
+        policy_id: string
+        policy_version: number
+        risk_score: number
+        risk_category: 'LOW' | 'MEDIUM' | 'HIGH'
+        recommendation: 'APPROVE' | 'REVIEW' | 'HOLD'
+        risk_factors: Json
+        policy_snapshot: Json
+        evidence_snapshot: Json
+        assessment_snapshot: Json
+        assessed_at: string
+        created_at: string
+      }>
+      human_decisions: Table<{
+        id: string
+        organization_id: string
+        risk_assessment_id: string
+        reviewer_id: string
+        status: 'PENDING_REVIEW' | 'APPROVED' | 'REJECTED' | 'ON_HOLD' | 'NEEDS_MORE_EVIDENCE'
+        notes: string
+        override_reason: string | null
+        decided_at: string
+        created_at: string
+      }>
+      decision_audit_ledger: Table<{
+        id: string
+        organization_id: string
+        sequence_number: number
+        event_type: string
+        actor_id: string | null
+        entity_type: string
+        entity_id: string
+        occurred_at: string
+        payload: Json
+        previous_hash: string
+        entry_hash: string
+      }>
       outcome_feedback: Table<Timestamped & {
         organization_id: string
         decision_id: string
@@ -142,6 +186,65 @@ export interface Database {
       create_organization_with_owner: {
         Args: { p_name: string; p_slug: string }
         Returns: string
+      }
+      create_decision_policy_version: {
+        Args: {
+          p_organization_id: string
+          p_actor_id: string
+          p_name: string
+          p_description: string
+          p_category: string
+          p_effective_at: string
+          p_rules: Json
+        }
+        Returns: string
+      }
+      set_decision_policy_enabled: {
+        Args: {
+          p_organization_id: string
+          p_actor_id: string
+          p_policy_id: string
+          p_enabled: boolean
+        }
+        Returns: boolean
+      }
+      record_risk_assessment: {
+        Args: {
+          p_organization_id: string
+          p_actor_id: string
+          p_supplier_id: string
+          p_procurement_case_id: string
+          p_policy_id: string
+          p_policy_version: number
+          p_risk_score: number
+          p_risk_category: string
+          p_recommendation: string
+          p_risk_factors: Json
+          p_policy_snapshot: Json
+          p_evidence_snapshot: Json
+          p_assessment_snapshot: Json
+          p_assessed_at: string
+        }
+        Returns: string
+      }
+      record_human_decision: {
+        Args: {
+          p_organization_id: string
+          p_actor_id: string
+          p_risk_assessment_id: string
+          p_status: string
+          p_notes: string
+          p_override_reason: string | null
+        }
+        Returns: string
+      }
+      replace_evidence_claims_after_reprocess: {
+        Args: { p_document_id: string; p_claims: Json }
+        Returns: number
+      }
+      verify_decision_audit_chain: {
+        Args: { p_organization_id: string }
+        Returns: Json
       }
     }
     Enums: Record<string, never>

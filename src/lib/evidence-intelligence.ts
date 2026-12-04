@@ -1,9 +1,9 @@
-import type { Database, Json } from '../types/database'
-import { DEFAULT_EVIDENCE_REQUIREMENTS, getEvidenceRequirements, type EvidenceRequirementConfiguration } from './evidence-requirements'
+import type { Database, Json } from '../types/database.ts'
+import { DEFAULT_EVIDENCE_REQUIREMENTS, getEvidenceRequirements, type EvidenceRequirementConfiguration } from './evidence-requirements.ts'
 
 type EvidenceDocument = Pick<
   Database['public']['Tables']['evidence_documents']['Row'],
-  'id' | 'organization_id' | 'supplier_id' | 'procurement_case_id' | 'file_name' | 'document_type' | 'extraction_status' | 'expires_at' | 'created_at' | 'storage_path'
+  'id' | 'organization_id' | 'supplier_id' | 'procurement_case_id' | 'file_name' | 'document_type' | 'extraction_status' | 'expires_at' | 'created_at' | 'storage_path' | 'extracted_content'
 >
 type EvidenceClaim = Pick<
   Database['public']['Tables']['evidence_claims']['Row'],
@@ -208,6 +208,38 @@ function normalizedKey(value: string): string {
   return value.trim().toLowerCase().replace(/[\s-]+/g, '_')
 }
 
+function storedPageText(document: EvidenceDocument, pageNumber: number): string | null {
+  if (!Array.isArray(document.extracted_content)) return null
+  for (const item of document.extracted_content) {
+    if (item === null || typeof item !== 'object' || Array.isArray(item)) continue
+    const page = item as Record<string, Json | undefined>
+    if (page.page_number === pageNumber && typeof page.text === 'string') return page.text
+  }
+  return null
+}
+
+function registeredAddressFromQuote(sourceQuote: string): string | null {
+  const quote = sourceQuote.replace(/\s+/g, ' ').trim()
+  const match = /^(?:Field:\s*)?Registered address\b\s*:?\s*(?:(?:Declared information|Declared value):\s*)?(.+?)\s*$/i.exec(quote)
+  return match?.[1]?.trim() || null
+}
+
+function isExplicitRegisteredAddress(record: ClaimEvidence): boolean {
+  if (!record.sourceQuote || !record.value || record.claim.page_number === null) return false
+  const pageText = storedPageText(record.document, record.claim.page_number)
+  if (!pageText) return false
+  const quotedAddress = registeredAddressFromQuote(record.sourceQuote)
+  if (!quotedAddress || normalizeAddress(quotedAddress) !== normalizeAddress(record.value)) return false
+  const normalizedQuote = record.sourceQuote.replace(/\s+/g, ' ').trim().toLowerCase()
+  const normalizedPageText = pageText.replace(/\s+/g, ' ').trim().toLowerCase()
+  return normalizedPageText.includes(normalizedQuote)
+}
+
+function effectiveClaimKey(record: ClaimEvidence): string {
+  const key = normalizedKey(record.claim.claim_key)
+  return key === 'other' && isExplicitRegisteredAddress(record) ? 'registered_address' : key
+}
+
 function normalizeIdentity(value: string): string {
   return value.normalize('NFKD').replace(/\p{Diacritic}/gu, '').toLowerCase().replace(/[^\p{Letter}\p{Number}]/gu, '')
 }
@@ -260,14 +292,16 @@ function parseMoney(value: string): MoneyValue | null {
   }
   let multiplier = 1
   let unit: string | null = null
-  const unitMatch = /\s*(thousand|million|billion|bn|k|m)\s*$/i.exec(text)
+  const unitMatch = /\s*(thousand|million|billion|bn|k|m|lakh|lakhs|lac|lacs|crore|crores)\s*$/i.exec(text)
   if (unitMatch) {
     unit = unitMatch[1].toLowerCase()
     multiplier = unit === 'thousand' || unit === 'k' ? 1_000
-      : unit === 'million' || unit === 'm' ? 1_000_000 : 1_000_000_000
+      : unit === 'million' || unit === 'm' ? 1_000_000
+        : unit === 'lakh' || unit === 'lakhs' || unit === 'lac' || unit === 'lacs' ? 100_000
+          : unit === 'crore' || unit === 'crores' ? 10_000_000 : 1_000_000_000
     text = text.slice(0, unitMatch.index).trim()
   }
-  const number = /^-?(?:\d{1,3}(?:[,.]\d{3})+|\d+)(?:[,.]\d+)?$/.exec(text)
+  const number = /^-?(?:(?:\d{1,3}(?:[,.]\d{3})+)|(?:\d{1,2}(?:,\d{2})+,\d{3})|\d+)(?:[,.]\d+)?$/.exec(text)
   if (!number) return null
   const lastComma = text.lastIndexOf(',')
   const lastDot = text.lastIndexOf('.')
@@ -359,12 +393,12 @@ function buildFinding(
     claimId: record.claim.id,
     documentId: record.document.id,
     supplierId: record.supplierId,
-    claimKey: record.claim.claim_key,
+    claimKey: effectiveClaimKey(record),
     value: record.value,
     sourceQuote: record.sourceQuote,
     pageNumber: record.claim.page_number,
     extractionConfidence: record.claim.confidence,
-    reliability: classifySourceReliability(record.document, record.claim.claim_key),
+    reliability: classifySourceReliability(record.document, effectiveClaimKey(record)),
   }))
   const copy = validationCopy[type] ?? {
     explanation: 'This deterministic finding is derived from source-backed evidence and requires human review.',
@@ -414,12 +448,12 @@ function sourceRecordsFor(
     claimId: record.claim.id,
     documentId: record.document.id,
     supplierId: record.supplierId,
-    claimKey: record.claim.claim_key,
+    claimKey: effectiveClaimKey(record),
     value: record.value,
     sourceQuote: record.sourceQuote,
     pageNumber: record.claim.page_number,
     extractionConfidence: record.claim.confidence,
-    reliability: classifySourceReliability(record.document, record.claim.claim_key),
+    reliability: classifySourceReliability(record.document, effectiveClaimKey(record)),
   }))
 }
 
@@ -488,9 +522,8 @@ function requirementStatus(
     finding.relatedDocumentIds.some((id) => documents.some((document) => document.id === id)))
   if (isConflicted || certificateConflict) return { status: 'CONFLICTED', claims, documents }
 
-  const expiredClaim = scope.claims.some((record) =>
-    (keys.has(normalizedKey(record.claim.claim_key)) ||
-      (requirement.id === 'quality-certification' && normalizedKey(record.claim.claim_key) === 'expiry_date')) &&
+  const expiredClaim = requirement.id === 'quality-certification' && scope.claims.some((record) =>
+    normalizedKey(record.claim.claim_key) === 'expiry_date' &&
     isExpiredDate(parseDate(record.value), evaluationDate))
   const expiredDocument = documents.some((document) => {
     const expiry = documentExpiryDate(document)
@@ -498,7 +531,10 @@ function requirementStatus(
   })
   if (expiredClaim || expiredDocument) return { status: 'EXPIRED', claims, documents }
 
-  const completeClaims = claims.length > 0 && claims.every((record) => record.document.extraction_status === 'completed')
+  const completeClaims = claims.length > 0 && claims.every((record) =>
+    record.document.extraction_status === 'completed' &&
+    record.claim.page_number !== null &&
+    record.sourceQuote !== null)
   const onlyNamedDocuments = claims.length === 0 || !completeClaims
   return { status: onlyNamedDocuments ? 'UNVERIFIED' : 'PRESENT', claims, documents }
 }
@@ -520,19 +556,32 @@ function compareIdentityClaims(
     tax_identification_number: { type: 'tax_identifier_conflict', severity: 'high', normalize: normalizeIdentity, label: 'Tax identifier' },
   }
   for (const [key, comparison] of Object.entries(comparisons)) {
-    const matching = records.filter((record) => normalizedKey(record.claim.claim_key) === key && record.value !== null)
+    const matching = records.filter((record) => effectiveClaimKey(record) === key && record.value !== null)
     for (let first = 0; first < matching.length; first += 1) {
       for (let second = first + 1; second < matching.length; second += 1) {
         const a = matching[first]
         const b = matching[second]
-        if (a.document.id === b.document.id || comparison.normalize(a.value!) === comparison.normalize(b.value!)) continue
+        const sameDocument = a.document.id === b.document.id
+        if (
+          (sameDocument && (
+            a.claim.page_number === null ||
+            b.claim.page_number === null ||
+            a.claim.page_number === b.claim.page_number ||
+            !a.sourceQuote ||
+            !b.sourceQuote
+          )) ||
+          comparison.normalize(a.value!) === comparison.normalize(b.value!)
+        ) continue
+        const description = sameDocument
+          ? `${comparison.label} differs between pages ${a.claim.page_number} and ${b.claim.page_number} of ${a.document.file_name}.`
+          : `${comparison.label} differs across ${a.document.file_name} and ${b.document.file_name}.`
         addFinding(findings, buildFinding(
           comparison.type,
           comparison.severity,
           [a, b],
           supplier,
           createdAt,
-          `${comparison.label} differs across ${a.document.file_name} and ${b.document.file_name}.`,
+          description,
         ))
       }
     }

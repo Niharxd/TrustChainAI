@@ -2,14 +2,17 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 
 const mocks = vi.hoisted(() => ({
   from: vi.fn(),
+  invoke: vi.fn(),
   update: vi.fn(),
   eq: vi.fn(),
   result: { error: null as { message: string } | null },
 }))
 
-vi.mock('../../src/lib/supabase', () => ({ supabase: { from: mocks.from } }))
+vi.mock('../../src/lib/supabase', () => ({
+  supabase: { from: mocks.from, functions: { invoke: mocks.invoke } },
+}))
 
-import { saveExtractedPdfText } from '../../src/services/evidence'
+import { requestGeminiExtraction, saveExtractedPdfText } from '../../src/services/evidence'
 
 const organizationId = 'c0a80123-4567-489a-9abc-123456789abc'
 const documentId = 'd0a80123-4567-489a-9abc-123456789abc'
@@ -17,6 +20,7 @@ const documentId = 'd0a80123-4567-489a-9abc-123456789abc'
 beforeEach(() => {
   vi.clearAllMocks()
   mocks.result.error = null
+  mocks.invoke.mockResolvedValue({ error: null })
   const builder = {
     update: mocks.update,
     eq: mocks.eq,
@@ -25,6 +29,36 @@ beforeEach(() => {
   mocks.from.mockReturnValue(builder)
   mocks.update.mockReturnValue(builder)
   mocks.eq.mockReturnValue(builder)
+})
+
+describe('explicit evidence re-extraction requests', () => {
+  it('sets reprocess only when the user explicitly requests replacement', async () => {
+    await requestGeminiExtraction(documentId)
+    await requestGeminiExtraction(documentId, { reprocess: true })
+
+    expect(mocks.invoke).toHaveBeenNthCalledWith(1, 'extract-evidence', { body: { documentId } })
+    expect(mocks.invoke).toHaveBeenNthCalledWith(2, 'extract-evidence', { body: { documentId, reprocess: true } })
+  })
+
+  it('surfaces only sanitized validation paths and types from extraction failures', async () => {
+    mocks.invoke.mockResolvedValue({
+      error: {
+        message: 'Edge Function returned a non-2xx status code',
+        context: new Response(JSON.stringify({
+          error: 'Gemini returned claims that did not pass schema validation.',
+          validationIssues: [{
+            code: 'custom',
+            path: 'claims[12].claim_type',
+            expected: 'one entry for this claim_type',
+            receivedType: 'string',
+          }],
+        }), { status: 500 }),
+      },
+    })
+
+    await expect(requestGeminiExtraction(documentId, { reprocess: true }))
+      .rejects.toThrow('claims[12].claim_type (custom): expected one entry for this claim_type, received string')
+  })
 })
 
 describe('evidence text persistence', () => {
