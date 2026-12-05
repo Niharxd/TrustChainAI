@@ -5,6 +5,7 @@ import { useForm } from 'react-hook-form'
 import { useNavigate } from 'react-router-dom'
 import { z } from 'zod'
 import { useOrganization } from '../app/use-organization'
+import { BrandWordmark } from '../components/branding/BrandMark'
 import { suggestOrganizationSlug } from '../lib/organization-slug'
 
 const organizationSchema = z.object({
@@ -48,7 +49,7 @@ export function OrganizationOnboardingPage({ themeToggle }: { themeToggle: React
     setSubmitError('')
     try {
       await createOrganization(values.name, values.slug)
-      navigate('/', { replace: true })
+      navigate('/dashboard', { replace: true })
     } catch (reason) {
       setSubmitError(reason instanceof Error ? reason.message : 'Unable to create the organization. Please try again.')
     } finally {
@@ -61,7 +62,7 @@ export function OrganizationOnboardingPage({ themeToggle }: { themeToggle: React
     <div className="auth-layout onboarding-layout">
       <section className="auth-aside onboarding-aside">
         <div className="brand-lockup">
-          <img src="/branding/trustchain-wordmark.png" alt="TrustChain AI" className="brand-wordmark" />
+          <BrandWordmark alt="TrustChain AI" className="brand-wordmark" />
         </div>
         <div className="auth-quote">
           <span className="quote-mark">“</span>

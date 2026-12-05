@@ -33,7 +33,7 @@ function renderOnboarding() {
       <OrganizationProvider>
         <Routes>
           <Route path="/onboarding" element={<OrganizationOnboardingPage themeToggle={null} />} />
-          <Route path="/" element={<OrganizationDashboard />} />
+          <Route path="/dashboard" element={<OrganizationDashboard />} />
         </Routes>
       </OrganizationProvider>
     </MemoryRouter>,

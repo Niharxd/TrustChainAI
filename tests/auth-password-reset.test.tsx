@@ -13,7 +13,7 @@ function renderPasswordReset() {
     <MemoryRouter initialEntries={['/reset-password']}>
       <Routes>
         <Route path="/reset-password" element={<AuthPage mode="reset-password" />} />
-        <Route path="/" element={<h1>Workspace</h1>} />
+        <Route path="/dashboard" element={<h1>Workspace</h1>} />
       </Routes>
     </MemoryRouter>,
   )

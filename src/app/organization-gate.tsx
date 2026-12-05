@@ -44,6 +44,6 @@ export function OrganizationGate({ onboarding, children }: OrganizationGateProps
     return onboarding
   }
 
-  if (location.pathname === '/onboarding') return <Navigate to="/" replace />
+  if (location.pathname === '/onboarding') return <Navigate to="/dashboard" replace />
   return children({ organization: currentOrganization, notice, dismissNotice })
 }

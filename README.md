@@ -1,164 +1,179 @@
+<p align="center">
+  <img src="public/branding/trustchain-wordmark-light.png" alt="TrustChain AI" width="360">
+</p>
+
 # TrustChain AI
 
-TrustChain AI helps procurement teams review supplier evidence and make traceable, human-led decisions. AI extracts claims from supplier documents; deterministic, policy-configurable rules calculate risk; authorized reviewers make the final decision. Extracted claims are not verified facts, and the product does not autonomously approve suppliers.
+**AI-powered procurement decision intelligence that turns supplier evidence into explainable, risk-aware and auditable recommendations.**
 
-## What it does
+[Open the live application](https://trustchainai.pages.dev/) · [GitHub repository](https://github.com/Niharxd/TrustChainAI)
 
-- Organization-scoped supplier, procurement case, private PDF evidence, and claim workflows.
-- Evidence claims retain the source document, page, and quotation; missing information and cross-document contradictions are surfaced for review.
-- A deterministic risk engine evaluates evidence against versioned policy rules and records the original evidence, policy, and assessment snapshots.
-- A what-if simulator evaluates hypothetical changes in memory without modifying evidence, policies, assessments, decisions, or audit history.
-- Human decisions are separately recorded, with notes and a reason when the reviewer outcome differs from the recommendation.
-- Historical Decision Replay displays saved evidence, policy, assessment, review, and related ledger snapshots without recalculating or rewriting them.
-- An organization-scoped SHA-256-linked decision ledger can be verified for gaps or changes. It is tamper-evident against ordinary application access, not an absolute guarantee against a privileged database administrator.
+TrustChain AI helps procurement teams assess supplier evidence without treating an AI-generated claim as a verified fact or allowing software to make the final decision. Evidence is extracted with source provenance, assessed against deterministic policy rules, and presented to a human reviewer. Preserving the evidence, policy version and review history makes a decision easier to inspect and revisit.
 
-The risk model is deterministic and policy-configurable; it is **not an industry-certified risk standard**. Risk weights, thresholds, and recommendations are decision support, not professional supplier verification or an autonomous approval.
+## Product screenshots
 
-## Architecture
+The public landing page and product diagrams below are captured from the running application. Workspace screenshots use the explicitly labelled development preview: its values are static illustrations, not Supabase records.
 
-```text
-Browser (React SPA)
-  ├─ Supabase Auth session
-  ├─ Organization-scoped data services ── Supabase Postgres + RLS
-  ├─ Private PDF storage ───────────────── Supabase Storage
-  └─ Authenticated Edge Function calls
-       ├─ extract-evidence ─ Gemini API (server-side secret)
-       └─ decision-workflow ─ deterministic assessment, review, policy and ledger RPCs
+![TrustChain AI landing page](docs/screenshots/landing-page.png)
+
+*Landing page hero. The separately captured graph below is a product illustration, not a live supplier relationship graph.*
+
+![Landing page evidence relationship graphic](docs/screenshots/landing-graph.png)
+
+![Four-step supplier evidence workflow](docs/screenshots/landing-workflow.png)
+
+![Landing page feature cards](docs/screenshots/landing-features.png)
+
+### Development preview
+
+![Dashboard development preview](docs/screenshots/dashboard.png)
+
+*The dashboard displays illustrative values and the visible preview banner; it is not connected to a database.*
+
+![Evidence centre development preview](docs/screenshots/evidence-intelligence.png)
+
+*The evidence-centre preview shows the intake interface and illustrative labels. Upload and extraction are not connected in preview mode.*
+
+No risk-assessment or Decision Replay screenshot is included: the static preview does not run the official risk engine, and replay requires an authenticated organization with a saved assessment. A dedicated workspace light-mode screenshot could not be captured reliably with the available browser viewport; the landing-page capture above is in light theme. Screenshot dimensions vary with the local browser capture environment and are not represented as a consistent 1440 × 900 set.
+
+## Core capabilities
+
+Implemented workflows, when connected to a configured Supabase project:
+
+- Organization-scoped supplier and procurement-case management.
+- Private PDF evidence storage and Gemini-powered evidence extraction through an authenticated Edge Function.
+- Structured claims with source-document, page and quotation provenance; validated claims are not independently verified facts.
+- Missing-evidence and contradiction findings for reviewer inspection.
+- Deterministic, policy-configurable risk assessments with explanations and saved evidence and policy snapshots.
+- Human review and separately recorded decisions; an outcome that differs from a recommendation requires a reason.
+- What-If Decision Simulator for hypothetical inputs without changing the saved assessment or audit history.
+- Historical Decision Replay from saved assessment, evidence and policy snapshots.
+- Organization-scoped, SHA-256-linked audit ledger with verification for changed or missing records.
+- Versioned decision policies; changes create new versions rather than rewriting the policy snapshot used by an earlier assessment.
+
+The risk model is **not an industry-certified risk standard** and is not professional supplier verification. AI extracts and interprets evidence; deterministic rules calculate risk; humans make final procurement decisions.
+
+## How it works
+
+```mermaid
+flowchart LR
+    PDF[Supplier PDF] --> Storage[Private Supabase Storage]
+    PDF --> Text[Page text extraction]
+    Text --> Extract[Authenticated extract-evidence function]
+    Extract --> Gemini[Gemini extraction]
+    Gemini --> Validate[Schema and source-quote validation]
+    Validate --> Claims[Claims with provenance]
+    Claims --> Findings[Missing evidence and contradictions]
+    Claims --> Assess[Authenticated decision-workflow function]
+    Findings --> Assess
+    Policy[Active policy version] --> Assess
+    Assess --> Snapshot[Saved deterministic assessment snapshot]
+    Snapshot --> Reviewer[Human reviewer]
+    Reviewer --> Decision[Separate human decision]
+    Snapshot --> Ledger[Append-only audit ledger]
+    Decision --> Ledger
+    Snapshot --> Simulator[What-if simulation: no writes]
+    Snapshot --> Replay[Decision Replay: reads saved snapshots]
 ```
 
-Postgres row-level security and tenant-bound foreign keys enforce organization boundaries; browser-supplied organization IDs are not authorization. The extraction function uses the caller's authenticated session and organization RLS. The decision function verifies the user and role before using its server-only service-role client and narrowly scoped database functions. Historical assessments retain immutable snapshots; changing current evidence or policy does not alter them.
-
-See [Architecture](docs/ARCHITECTURE.md), [Database](docs/DATABASE.md), and [Security](docs/SECURITY.md) for implementation details and deployment cautions.
+The browser is a React single-page application. Supabase Auth provides sessions; organization-scoped services work with Postgres Row Level Security (RLS), tenant-bound relationships and a private evidence bucket. The authenticated extraction function uses Gemini with a server-side secret. The decision function checks the caller and role, evaluates risk deterministically, and records official assessments and human decisions through trusted database functions.
 
 ## Technology
 
-- React 19, TypeScript, Vite 8, React Router
-- Tailwind CSS v4, product CSS design tokens, Lucide React, Recharts
-- Supabase Auth, Postgres, Row Level Security, Storage, and Edge Functions
-- Gemini for evidence extraction; Zod for input and extracted-claim validation
-- Vitest, Testing Library, and Oxlint
+| Area | Technologies |
+| --- | --- |
+| Frontend | React 19, TypeScript, Vite 8, React Router, Tailwind CSS v4, Lucide React, Recharts |
+| Backend and processing | Supabase Edge Functions; Gemini for evidence extraction; PDF.js and Zod validation |
+| Data and authentication | Supabase Auth, PostgreSQL, Row Level Security, Storage |
+| Testing and quality | Vitest, Testing Library, TypeScript, Oxlint |
+| Deployment | Cloudflare Pages for the Vite static build; Supabase hosts data, storage and Edge Functions |
 
-## Local setup
+## Architecture and data model
+
+- [Architecture](docs/ARCHITECTURE.md) — runtime boundaries, evidence processing, decisions and deployment.
+- [Database](docs/DATABASE.md) — schema, RLS, roles, storage and snapshot behavior.
+- [Security](docs/SECURITY.md) — implemented controls and items that still require live verification.
+
+The Vite build is served as a single-page application. `public/_redirects` provides the Cloudflare Pages SPA fallback. Authentication, database access, document storage and Edge Functions are configured separately in Supabase.
+
+## Getting started
 
 Requirements: Node.js 20.19+ (or 22.12+) and npm.
 
+In Windows PowerShell:
+
 ```powershell
+git clone https://github.com/Niharxd/TrustChainAI.git
+Set-Location TrustChainAI
 npm ci
 Copy-Item .env.example .env.local
 ```
 
-Set the public Supabase values in `.env.local`:
+Set the public frontend values in `.env.local` using the exact names from `.env.example`:
 
 ```dotenv
 VITE_SUPABASE_URL=https://<project-ref>.supabase.co
 VITE_SUPABASE_ANON_KEY=<public-anon-or-publishable-key>
 ```
 
-Then run:
+Start the development server:
 
 ```powershell
 npm run dev
 ```
 
-Without those values, live authentication and records are unavailable. In development, the sign-in page offers a clearly labelled, read-only interface preview at `/?demo=1`. Preview values are illustrative static UI data; they are not database records and do not exercise extraction, risk assessment, audit, or replay workflows.
+Without valid Supabase configuration, live authentication and organization data are unavailable. The development-only `/dashboard?demo=1` preview is read-only and uses static illustrative values.
 
-### Environment and secrets
-
-| Variable | Where it belongs | Purpose |
-| --- | --- | --- |
-| `VITE_SUPABASE_URL` | Vite build environment | Public Supabase project URL |
-| `VITE_SUPABASE_ANON_KEY` | Vite build environment | Public anon/publishable client key; database access remains subject to RLS |
-| `GEMINI_API_KEY` | Supabase Edge Function secret only | Gemini evidence extraction |
-| `GEMINI_MODEL` | Optional Edge Function secret/configuration | Model name; defaults to `gemini-2.5-flash` |
-
-Never put a service-role key, Gemini key, or other secret in a `VITE_*` variable, source control, public files, or browser logs. Supabase-hosted Edge Functions provide their project URL, anon key, and service-role key in the server environment; the decision function requires the service-role key there. Do not copy it into the frontend environment.
-
-## Supabase setup
-
-Use a disposable Supabase project first. Review the migrations and verify the resulting RLS, Storage policies, grants, and functions before handling supplier information.
-
-1. Create a Supabase project. Configure Auth email confirmation, the Site URL, and allowed redirect URLs for the exact local and production app origins.
-2. Set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` locally and in the Cloudflare Pages build environment.
-3. Link the Supabase CLI and apply the six migrations:
-
-   ```powershell
-   supabase link --project-ref YOUR_PROJECT_REF
-   supabase db push
-   ```
-
-4. Deploy both authenticated Edge Functions:
-
-   ```powershell
-   supabase functions deploy extract-evidence
-   supabase functions deploy decision-workflow
-   ```
-
-   JWT verification is enabled in `supabase/config.toml`; both functions also verify the caller's Supabase user. Do not disable this verification.
-5. Set the Gemini key only in Supabase:
-
-   ```powershell
-   supabase secrets set GEMINI_API_KEY=YOUR_GEMINI_KEY
-   ```
-
-   Optionally configure `GEMINI_MODEL`. Never put either value in a frontend environment.
-6. Confirm the `supplier-evidence` bucket is private and enforces PDF-only, 20 MiB uploads, and confirm the organization membership, role, and cross-tenant restrictions.
-7. Create or use an authenticated organization. The repository's `supabase/seed.sql` intentionally creates no supplier, case, or evidence records.
-
-Organization membership is created through the authenticated onboarding RPC. Invitation and membership administration are not implemented. See [Database](docs/DATABASE.md) for migration roles, snapshots, and policy behavior.
-
-## Demo workflow
-
-For a connected demo, use the already prepared synthetic organization, supplier, case, evidence, and assessment in the target Supabase project if they are present. Do not create duplicates or re-run the official assessment if preserving its existing historical snapshot is important.
-
-1. Sign in and open the organization workspace.
-2. Open the existing supplier and procurement case; inspect the private submitted PDF.
-3. Review extracted claims with their page/quotation provenance, missing requirements, and contradiction findings; open the evidence graph.
-4. Inspect the saved assessment, its deterministic score factors, hard stops, and the exact policy version.
-5. Use the simulator to explore hypothetical evidence or threshold changes; results are not saved.
-6. Record a human decision only if the demonstration requires it; a differing outcome requires an override reason.
-7. Verify the decision audit ledger and open Decision Replay for the original historical snapshot.
-8. Review Analytics and dashboard content, noting which values are connected data versus illustrative preview data.
-
-Do not treat AI-extracted statements as verified facts. A registered-address contradiction changes only a **subsequent** assessment, and only if the active policy includes a rule that responds to that finding; it does not modify an existing assessment snapshot.
-
-**Repository demo-data limitation:** the app's development preview has static sample suppliers and cases, while `supabase/seed.sql` is empty. The synthetic supplier PDF text under `tests/fixtures/` is test input, not an automatically provisioned live demo record. Therefore the live end-to-end journey above must be verified against the already configured project; this repository alone cannot prove that those live records exist.
-
-## Deployment: Cloudflare Pages
-
-Deployment is prepared but is not performed by this repository.
-
-- Framework preset: Vite (or none)
-- Build command: `npm run build`
-- Build output directory: `dist`
-- Build environment: `VITE_SUPABASE_URL`, `VITE_SUPABASE_ANON_KEY`
-- SPA fallback: `public/_redirects` (`/* /index.html 200`)
-
-After creating the Pages project, add its exact production origin to Supabase Auth's Site URL and redirect URL allowlist. Keep Gemini and service-role secrets in Supabase only. Set the `GEMINI_API_KEY` Supabase Edge Function secret and deploy both functions separately. Do not claim production deployment until the actual Pages URL, Auth redirects, function deployments, and live workflows have been checked.
-
-## Quality checks
+Run the project checks:
 
 ```powershell
 npm test
 npm run typecheck
 npm run lint
 npm run build
-git diff --check
 ```
 
-## Known limitations and release checklist
+## Supabase and deployment setup
 
-- No Cloudflare Pages URL or live deployment configuration is included in this repository.
-- Live Auth, RLS, Storage access, Edge Functions, Gemini extraction, and the connected synthetic demo require external Supabase credentials and project setup; local unit tests do not verify them.
-- OCR is not available for scanned/image-only PDFs. Upload limits and MIME restrictions do not replace malware scanning or operational retention controls.
-- Organization invitations and member/role administration are not implemented.
-- Live dashboard/analytics aggregation is not implemented: connected views show empty states, while development-preview metrics are illustrative only.
-- The risk policy is configurable deterministic decision support, not an industry-certified standard. Human reviewers remain responsible for procurement outcomes.
+Use a disposable Supabase project while reviewing migrations, RLS policies, grants, Storage rules and Edge Functions. Check the target project's migration history before applying migrations.
 
-Before presenting the release, check:
+```powershell
+supabase link --project-ref YOUR_PROJECT_REF
+supabase db push
+supabase functions deploy extract-evidence
+supabase functions deploy decision-workflow
+supabase secrets set GEMINI_API_KEY=YOUR_GEMINI_KEY
+```
 
-- [ ] Desktop dashboard and supplier, case, evidence, decision, simulator, replay, ledger, policy, analytics, and settings views.
-- [ ] Mobile navigation, forms, tables, dialogs, loading/error/empty states, and horizontal overflow.
-- [ ] Sign-in, email confirmation, password recovery, and organization onboarding against the target Auth configuration.
-- [ ] Cross-organization reads/writes, role restrictions, signed document URLs, and Edge Function authorization in a disposable project.
-- [ ] The actual configured Cloudflare Pages URL, SPA refresh routing, Auth redirects, and deployed Edge Functions.
-- [ ] Replace this checklist with approved screenshots of the connected synthetic demo. Do not include real confidential supplier information.
+Both functions require JWT verification. Supabase-hosted functions provide their server-side project credentials; keep `SUPABASE_SERVICE_ROLE_KEY` and `GEMINI_API_KEY` out of `.env.local`, `VITE_*` variables, source control and browser code. `GEMINI_MODEL` may be configured as an Edge Function setting; it is not a frontend variable.
+
+For Cloudflare Pages, use `npm run build` with `dist` as the output directory and set `VITE_SUPABASE_URL` and `VITE_SUPABASE_ANON_KEY` as build variables. Configure the production origin and redirect URLs in Supabase Auth. The repository includes an SPA fallback, but the Cloudflare Pages project, environment values, Auth redirects and function deployment must be configured and verified in their respective services; this README does not claim a new deployment.
+
+The repository's `supabase/seed.sql` does not provision demo suppliers, cases or evidence. Use an already configured synthetic demo organization if one exists; do not assume live records are present or create duplicates.
+
+## Security, limitations and roadmap
+
+### Implemented safeguards
+
+- Organization-level RLS and tenant-bound foreign keys protect organization-owned records.
+- Supplier evidence is stored in a private bucket with organization-prefixed paths, PDF MIME restrictions and a 20 MiB limit.
+- Gemini and service-role credentials are server-side only; the browser uses the public Supabase key subject to RLS.
+- Official assessments and human decisions are written through authenticated, role-checked server/database workflows.
+- Assessment, policy and reviewer snapshots preserve historical context; the audit ledger is tamper-evident for ordinary application access.
+
+These controls are not a security certification. Live tenant isolation, effective deployed policies, Auth redirects, Storage behavior and Edge Function authorization have not been independently verified by this README. The ledger cannot prevent a privileged database administrator from rewriting the full chain and its head. Upload limits do not provide malware scanning.
+
+### Limitations and future work
+
+- The demo preview is static and read-only; its metrics and sample supplier names are not live data.
+- Live dashboard and analytics aggregation is not implemented.
+- Scanned/image-only PDF OCR is not available.
+- Invitations and organization member/role administration are not implemented.
+- Operational retention controls, upload content scanning and live cross-tenant/role integration tests remain follow-up work.
+- Local automated tests do not verify deployed Supabase permissions, external Auth configuration, Gemini requests or Cloudflare behavior.
+
+## License and contributions
+
+There is currently no `LICENSE` file in the repository, so no open-source license is stated. Before reusing or distributing this project, confirm the applicable rights with the maintainers.
+
+Bug reports and focused pull requests are welcome. Include reproduction steps and relevant tests, avoid unrelated refactors, and never attach real confidential supplier documents or credentials.

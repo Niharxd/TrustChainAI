@@ -1,9 +1,9 @@
-import { lazy, Suspense, useEffect, useMemo, useState, type FormEvent, type ReactNode } from 'react'
+import { lazy, Suspense, useMemo, useState, type FormEvent, type ReactNode } from 'react'
 import {
   Activity, AlertTriangle, ArrowDownRight, ArrowRight, ArrowUpRight, BarChart3, Bell,
   Building2, Check, ChevronDown, ChevronLeft, ChevronRight, CircleHelp, ClipboardCheck,
   Clock3, FileCheck2, FileText, Fingerprint, GitBranch, Layers3, LayoutDashboard, LockKeyhole,
-  LogOut, Menu, Moon, MoreHorizontal, Plus, Search, Settings, Shield, ShieldAlert,
+  LogOut, Menu, MoreHorizontal, Plus, Search, Settings, Shield, ShieldAlert,
   ShieldCheck, SlidersHorizontal, Sun, Upload, Users, X,
 } from 'lucide-react'
 import {
@@ -13,8 +13,11 @@ import { AuthProvider } from './app/auth'
 import { OrganizationProvider } from './app/organization-context'
 import { OrganizationGate } from './app/organization-gate'
 import { useAuth } from './app/use-auth'
+import { BrandWordmark } from './components/branding/BrandMark'
+import { ThemeToggle } from './components/ThemeToggle'
 import { isSupabaseConfigured } from './lib/environment'
 import { OrganizationOnboardingPage } from './pages/OrganizationOnboarding'
+import { PublicLandingPage } from './pages/PublicLandingPage'
 import type { OrganizationMembership } from './services/organizations'
 import './App.css'
 
@@ -31,12 +34,11 @@ const RiskSimulatorWorkspace = lazy(() => import('./pages/RiskSimulatorWorkspace
 const DecisionReplayWorkspace = lazy(() => import('./pages/DecisionReplayWorkspace').then(({ DecisionReplayWorkspace: Component }) => ({ default: Component })))
 const currentYear = new Date().getFullYear()
 
-type Theme = 'light' | 'dark'
 type NavItem = { label: string; path: string; icon: typeof LayoutDashboard }
 type NavSection = { label: string; items: NavItem[] }
 
 const navigation: NavSection[] = [
-  { label: 'Overview', items: [{ label: 'Dashboard', path: '/', icon: LayoutDashboard }] },
+  { label: 'Overview', items: [{ label: 'Dashboard', path: '/dashboard', icon: LayoutDashboard }] },
   { label: 'Procurement', items: [
     { label: 'Suppliers', path: '/suppliers', icon: Building2 },
     { label: 'Procurement cases', path: '/cases', icon: ClipboardCheck },
@@ -60,7 +62,7 @@ const navigation: NavSection[] = [
 ]
 
 const pageDetails: Record<string, { title: string; eyebrow: string; description: string }> = {
-  '/': { title: 'Workspace overview', eyebrow: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()), description: 'Your supplier risk overview and procurement activity.' },
+  '/dashboard': { title: 'Workspace overview', eyebrow: new Intl.DateTimeFormat('en-US', { weekday: 'long', month: 'long', day: 'numeric', year: 'numeric' }).format(new Date()), description: 'Your supplier risk overview and procurement activity.' },
   '/suppliers': { title: 'Suppliers', eyebrow: 'Procurement', description: 'Manage supplier relationships and monitor evidence health.' },
   '/cases': { title: 'Procurement cases', eyebrow: 'Procurement', description: 'Track sourcing activity from intake through human review.' },
   '/evidence': { title: 'Evidence centre', eyebrow: 'Intelligence', description: 'A clear view of documents, provenance and evidence freshness.' },
@@ -91,26 +93,6 @@ const riskDistribution = [
   { name: 'Medium', value: 26, color: 'var(--gold)' },
   { name: 'High risk', value: 12, color: 'var(--copper)' },
 ]
-
-function getStoredTheme(): Theme {
-  const saved = window.localStorage.getItem('trustchain-theme')
-  return saved === 'light' || saved === 'dark' ? saved : 'dark'
-}
-
-function ThemeToggle() {
-  const [theme, setTheme] = useState<Theme>(getStoredTheme)
-  useEffect(() => {
-    document.documentElement.dataset.theme = theme
-    window.localStorage.setItem('trustchain-theme', theme)
-  }, [theme])
-
-  return (
-    <button className="icon-button" aria-label={`Switch to ${theme === 'dark' ? 'light' : 'dark'} theme`}
-      onClick={() => setTheme(theme === 'dark' ? 'light' : 'dark')} type="button">
-      {theme === 'dark' ? <Sun size={17} /> : <Moon size={17} />}
-    </button>
-  )
-}
 
 function ProtectedApp() {
   const { loading, session } = useAuth()
@@ -157,7 +139,7 @@ function AppShell({
     title: 'Supplier overview', eyebrow: 'Procurement', description: 'Review supplier identity and organization contact information.',
   } : location.pathname.startsWith('/cases/') ? {
     title: 'Procurement case', eyebrow: 'Procurement', description: 'Review supplier, scope and human-led case status.',
-  } : pageDetails[location.pathname] ?? pageDetails['/']
+  } : pageDetails[location.pathname] ?? pageDetails['/dashboard']
   const navSuffix = demoMode ? '?demo=1' : ''
   const profileName = typeof session?.user.user_metadata.full_name === 'string'
     ? session.user.user_metadata.full_name
@@ -177,9 +159,9 @@ function AppShell({
     <div className={`app-shell ${collapsed ? 'sidebar-collapsed' : ''}`}>
       {mobileOpen && <button className="mobile-backdrop" aria-label="Close navigation" onClick={() => setMobileOpen(false)} />}
       <aside className={`sidebar ${mobileOpen ? 'mobile-open' : ''}`}>
-        <Link to={`/${navSuffix}`} className="brand-lockup" aria-label="TrustChain AI dashboard">
-          <img src="/branding/trustchain-icon.png" alt="" className="brand-icon" />
-          <img src="/branding/trustchain-wordmark.png" alt="" className="brand-wordmark" />
+        <Link to={`/dashboard${navSuffix}`} className="brand-lockup" aria-label="TrustChain AI dashboard">
+          <span className="brand-monogram" aria-hidden="true">TC</span>
+          <BrandWordmark className="brand-wordmark" />
         </Link>
         <button className="org-switcher" type="button" disabled title="Organisation switching will be available after workspace setup">
           <span className="org-avatar"><Building2 size={16} /></span>
@@ -283,7 +265,7 @@ function PageContent({ pathname, demoMode, organizationId, organizationRole }: {
     ? <SupplierDetailPage pathname={pathname} demoMode />
     : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname.startsWith('/cases/') && !demoMode) return <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
-  if (pathname === '/' || pathname === '/analytics') return <DashboardPage demoMode={demoMode} analytics={pathname === '/analytics'} />
+  if (pathname === '/dashboard' || pathname === '/analytics') return <DashboardPage demoMode={demoMode} analytics={pathname === '/analytics'} />
   if (pathname === '/suppliers') return demoMode ? <SuppliersPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><SuppliersWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/cases') return demoMode ? <CasesPage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><ProcurementCasesWorkspace pathname={pathname} organizationId={organizationId} /></Suspense>
   if (pathname === '/evidence') return demoMode ? <EvidencePage demoMode /> : <Suspense fallback={<WorkflowPageLoading />}><EvidenceWorkspace organizationId={organizationId} organizationRole={organizationRole} /></Suspense>
@@ -472,7 +454,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-passwo
   const isSignUp = mode === 'sign-up'
   const isReset = mode === 'reset-password'
   const isPasswordUpdate = isReset && Boolean(session)
-  if (session && !isReset) return <Navigate to="/" replace />
+  if (session && !isReset) return <Navigate to="/dashboard" replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -491,7 +473,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-passwo
     try {
       if (isPasswordUpdate) {
         await updatePassword(password)
-        navigate('/')
+        navigate('/dashboard')
       } else if (isReset) {
         await resetPassword(email)
         setSuccess('If this email belongs to an account, password reset instructions have been sent.')
@@ -500,7 +482,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-passwo
         setSuccess('Account created. Check your email to confirm your address before signing in.')
       } else {
         await signIn(email, password)
-        navigate('/')
+        navigate('/dashboard')
       }
     } catch (reason) {
       setError(reason instanceof Error ? reason.message : 'Authentication request failed. Please try again.')
@@ -509,7 +491,7 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-passwo
     }
   }
 
-  return <div className="auth-layout"><section className="auth-aside"><Link to="/" className="brand-lockup" aria-label="TrustChain AI home"><img src="/branding/trustchain-wordmark.png" alt="" className="brand-wordmark" /></Link><div className="auth-quote"><span className="quote-mark">“</span><h1>Better decisions<br />start with better<br /><em>evidence.</em></h1><p>Procurement intelligence you can explain, trust and trace.</p><div className="auth-feature"><ShieldCheck size={17} /><span>Human-led decisions. Transparent by design.</span></div></div><div className="auth-aside-footer">© {currentYear} TrustChain AI <span>·</span> Decision intelligence</div></section>
+  return <div className="auth-layout"><section className="auth-aside"><Link to="/" className="brand-lockup" aria-label="TrustChain AI home"><BrandWordmark className="brand-wordmark" /></Link><div className="auth-quote"><span className="quote-mark">“</span><h1>Better decisions<br />start with better<br /><em>evidence.</em></h1><p>Procurement intelligence you can explain, trust and trace.</p><div className="auth-feature"><ShieldCheck size={17} /><span>Human-led decisions. Transparent by design.</span></div></div><div className="auth-aside-footer">© {currentYear} TrustChain AI <span>·</span> Decision intelligence</div></section>
     <section className="auth-main"><div className="auth-top"><span>{connected ? 'Secure workspace access' : 'Your procurement workspace'}</span><ThemeToggle /></div><div className="auth-card">
       <span className="auth-eyebrow">{isReset ? 'ACCOUNT RECOVERY' : isSignUp ? 'GET STARTED' : 'WELCOME BACK'}</span><h2>{isPasswordUpdate ? 'Choose a new password' : isReset ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to your workspace'}</h2><p className="auth-description">{isPasswordUpdate ? 'Choose a new password for your account.' : isReset ? 'We’ll send a secure reset link to your email.' : isSignUp ? 'Create an account to set up your secure workspace.' : 'Enter your credentials to continue to TrustChain AI.'}</p>
       {!connected && !isReset && <div className="auth-connection"><AlertTriangle size={15} /><span>Supabase is not connected. Authentication is unavailable until configured.</span></div>}
@@ -524,12 +506,13 @@ export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-passwo
       </form>
       {!isReset && <p className="auth-switch">{isSignUp ? 'Already have an account?' : 'New to TrustChain AI?'} <Link to={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Sign in' : 'Create account'}</Link></p>}
       {isReset && !isPasswordUpdate && <p className="auth-switch"><Link to="/sign-in">Back to sign in</Link></p>}
-      {import.meta.env.DEV && <div className="preview-box"><span><Activity size={15} /> Development preview</span><p>Explore the interface with clearly labelled illustrative data. No authentication or database writes are simulated.</p><button type="button" onClick={() => navigate('/?demo=1')}>Preview dashboard <ArrowRight size={14} /></button></div>}
+      {import.meta.env.DEV && <div className="preview-box"><span><Activity size={15} />Development preview</span><p>Explore the interface with clearly labelled illustrative data. No authentication or database writes are simulated.</p><button type="button" onClick={() => navigate('/dashboard?demo=1')}>Preview dashboard <ArrowRight size={14} /></button></div>}
     </div><div className="auth-legal"><LockKeyhole size={13} /> Your data is protected by organisation-level access controls.</div></section></div>
 }
 
 export default function App() {
   return <AuthProvider><Routes>
+    <Route path="/" element={<PublicLandingPage />} />
     <Route path="/sign-in" element={<AuthPage mode="sign-in" />} />
     <Route path="/sign-up" element={<AuthPage mode="sign-up" />} />
     <Route path="/reset-password" element={<AuthPage mode="reset-password" />} />
