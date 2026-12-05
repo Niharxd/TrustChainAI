@@ -66,6 +66,11 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       })
       if (error) throw error
     },
+    updatePassword: async (password) => {
+      const supabase = await getSupabaseClient()
+      const { error } = await supabase.auth.updateUser({ password })
+      if (error) throw error
+    },
   }), [loading, session])
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>

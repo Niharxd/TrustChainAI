@@ -53,16 +53,16 @@ Extracted text is stored as a JSON array of `{ page_number, text }` in `evidence
 
 Explicit re-extraction is restricted to organization owners/admins. It reuses the saved page text and document identity; validated claims replace existing rows through `replace_evidence_claims_after_reprocess` in one transaction. The function also completes extraction status and appends a new decision-ledger event. A failure rolls back the replacement, while saved assessment snapshots and existing audit entries are not updated. Migration `202612040003_transactional_evidence_reprocessing.sql` adds the function without adding tables or columns.
 
-## Future work
+## Remaining verification and follow-up
 
-Apply and validate all migrations with Supabase/Postgres tooling. Add a trusted invitation and membership-management flow, integration tests for role restrictions and cross-tenant denial, and database concurrency tests for ledger appends. Full replay tooling and operational retention controls remain future work.
+The application includes read-only Decision Replay and simulator workspaces. Before production use, validate all migrations and effective policies in the target Supabase project, add automated integration tests for role restrictions and cross-tenant denial, and test concurrent ledger appends. Invitation and membership administration and operational retention controls remain future work.
 
 ## Supabase deployment
 
 From the repository root, review the additive migration and deploy it using the linked Supabase project:
 
 ```powershell
-supabase link --project-ref <project-ref>
+supabase link --project-ref YOUR_PROJECT_REF
 supabase db push
 supabase functions deploy decision-workflow
 supabase functions deploy extract-evidence

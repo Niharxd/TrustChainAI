@@ -20,7 +20,7 @@
 
 ## Not security-verified
 
-The migrations and Edge Functions have not been deployed or exercised against a live Supabase project. No production security certification or penetration test has been performed. Member invitations/role administration, password-reset completion, retention controls, concurrent ledger integration tests and live tenant/role tests remain future work.
+No production security certification or penetration test has been performed. This repository review is static; deployed Supabase permissions, live tenant isolation, and external Auth/Storage behavior must be checked in the target project. Member invitations/role administration, retention controls, concurrent ledger integration tests, and live tenant/role tests remain future work.
 
 Before real supplier data is used:
 

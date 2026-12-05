@@ -1,24 +1,28 @@
 # Architecture
 
-## Day 1 runtime
+## Runtime
 
-The browser app is a React SPA built by Vite. React Router protects all product routes behind the Supabase session. When credentials are absent, sign-in/sign-up forms stay unavailable and protected routes redirect to sign-in. A development-only `?demo=1` route allows visual review with explicitly illustrative, read-only sample content; it is gated by `import.meta.env.DEV`.
+The browser application is a React SPA built by Vite. React Router protects product routes with a Supabase Auth session. Once authenticated, organization membership is loaded before organization-scoped workspaces render. A development-only `?demo=1` route presents clearly labelled, static illustrative content and performs no database writes.
 
-The Supabase client is created only when both public environment values are present and valid. It uses the generated-style `Database` interface in `src/types/database.ts`. Authentication is isolated in `src/app/auth.tsx`; page components do not claim to save data until data services are implemented.
+The Supabase client is created only when both public environment values are present and valid. It persists and refreshes the Auth session. Password recovery redirects to `/reset-password`; a recovery session can submit a new password through Supabase Auth.
 
 ## Boundaries
 
-- **Presentation:** route layouts and reusable components in `src/App.tsx` and `src/components/ui`.
-- **Authentication and session:** `src/app/auth.tsx` delegates to Supabase Auth and surfaces rejected requests.
-- **Environment and client:** `src/lib/environment.ts` validates configuration; `src/lib/supabase.ts` owns client creation.
-- **Tenant and persistence boundary:** Postgres RLS is authoritative. A future organization context may improve navigation but cannot replace database authorization.
-- **Evidence storage:** a private bucket uses organization-prefixed object paths and membership policies. File validation in the browser is usability-only; server-side bucket limits and authorization remain the enforcement layer.
-- **Decision policy:** future risk scores and recommendation rules must run deterministically in a trusted service/database boundary. AI may interpret documents or explain results, but cannot approve suppliers.
+- **Presentation:** route layouts and shared UI in `src/App.tsx`, `src/App.css`, and `src/components`.
+- **Authentication and organization context:** `src/app` loads the caller's session and memberships; organization context is for UX, not a substitute for database authorization.
+- **Data services:** `src/services` use the authenticated browser client. PostgreSQL RLS and tenant-bound foreign keys are authoritative for tenant data.
+- **Evidence storage:** the `supplier-evidence` bucket is private. Organization-prefixed paths, storage policies, signed viewing URLs, and upload limits enforce access; browser checks are usability-only.
+- **Evidence extraction:** the authenticated `extract-evidence` Edge Function reads saved page text, calls Gemini using a server-side secret, validates returned claims and source quotations, and writes via caller RLS or a transactional reprocessing RPC.
+- **Decision workflow:** the authenticated `decision-workflow` Edge Function verifies user and organization role, calculates official assessments deterministically, and calls database functions to persist assessment, review, policy, and audit records. Its service-role key remains server-side.
+- **Risk and simulation:** `src/lib/risk-engine.ts` is deterministic and policy-configurable. The simulator evaluates hypothetical inputs from a saved immutable snapshot without writes.
+- **Historical replay and audit:** replay renders saved assessment, evidence, and policy snapshots without recalculating. The decision ledger verifies a SHA-256 chain; it detects ordinary record changes but cannot prevent a privileged database administrator from rewriting the ledger and head.
 
-## Future decision record
+## Decision record
 
-The initial schema separates source documents, page-level claims, conflicts, versioned policies, immutable decision inputs, ordered traces, human feedback and audit events. This supports later evidence graph views, decision replay and what-if exploration without pretending those features are implemented today.
+An official assessment stores its original evidence, policy, score, recommendation, risk factors, and assessment snapshots. Human outcomes are separate immutable records and do not rewrite the recommendation. Policy changes create new versions, so existing assessments retain their original policy snapshot.
+
+AI extracts and interprets evidence; deterministic rules calculate risk; humans make final procurement decisions. Extracted claims are not verified facts. The risk model is not an industry-certified standard and is not professional supplier verification.
 
 ## Deployment
 
-Vite emits a static SPA to `dist`. Cloudflare Pages serves the build and `public/_redirects` routes client-side paths back to the SPA entry point. Supabase hosts authentication, Postgres and private object storage. Gemini integration is intentionally deferred to secure server-side functions; no model secret belongs in the browser.
+Vite emits a static SPA to `dist`. Cloudflare Pages serves the build, and `public/_redirects` supplies the SPA fallback. Supabase hosts authentication, Postgres, private storage, and the two Edge Functions. `GEMINI_API_KEY` belongs only in Supabase Edge Function secrets; no AI-provider or service-role key belongs in the browser bundle.

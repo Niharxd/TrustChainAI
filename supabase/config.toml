@@ -29,3 +29,6 @@ enable_confirmations = true
 
 [functions.decision-workflow]
 verify_jwt = true
+
+[functions.extract-evidence]
+verify_jwt = true

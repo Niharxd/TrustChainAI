@@ -463,15 +463,16 @@ function ChartSkeleton() {
   return <div className="chart-skeleton" aria-label="Loading chart"><span /><span /><span /><span /><span /></div>
 }
 
-function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-password' }) {
-  const { connected, session, signIn, signUp, resetPassword } = useAuth()
+export function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-password' }) {
+  const { connected, session, signIn, signUp, resetPassword, updatePassword } = useAuth()
   const navigate = useNavigate()
   const [error, setError] = useState('')
   const [success, setSuccess] = useState('')
   const [busy, setBusy] = useState(false)
   const isSignUp = mode === 'sign-up'
   const isReset = mode === 'reset-password'
-  if (session) return <Navigate to="/" replace />
+  const isPasswordUpdate = isReset && Boolean(session)
+  if (session && !isReset) return <Navigate to="/" replace />
 
   async function submit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault()
@@ -480,10 +481,18 @@ function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-password' }) 
     const formData = new FormData(event.currentTarget)
     const email = String(formData.get('email') ?? '')
     const password = String(formData.get('password') ?? '')
+    const confirmPassword = String(formData.get('confirmPassword') ?? '')
     const fullName = String(formData.get('fullName') ?? '')
+    if (isPasswordUpdate && password !== confirmPassword) {
+      setError('The passwords do not match.')
+      return
+    }
     setBusy(true)
     try {
-      if (isReset) {
+      if (isPasswordUpdate) {
+        await updatePassword(password)
+        navigate('/')
+      } else if (isReset) {
         await resetPassword(email)
         setSuccess('If this email belongs to an account, password reset instructions have been sent.')
       } else if (isSignUp) {
@@ -502,18 +511,19 @@ function AuthPage({ mode }: { mode: 'sign-in' | 'sign-up' | 'reset-password' }) 
 
   return <div className="auth-layout"><section className="auth-aside"><Link to="/" className="brand-lockup" aria-label="TrustChain AI home"><img src="/branding/trustchain-wordmark.png" alt="" className="brand-wordmark" /></Link><div className="auth-quote"><span className="quote-mark">“</span><h1>Better decisions<br />start with better<br /><em>evidence.</em></h1><p>Procurement intelligence you can explain, trust and trace.</p><div className="auth-feature"><ShieldCheck size={17} /><span>Human-led decisions. Transparent by design.</span></div></div><div className="auth-aside-footer">© {currentYear} TrustChain AI <span>·</span> Decision intelligence</div></section>
     <section className="auth-main"><div className="auth-top"><span>{connected ? 'Secure workspace access' : 'Your procurement workspace'}</span><ThemeToggle /></div><div className="auth-card">
-      <span className="auth-eyebrow">{isReset ? 'ACCOUNT RECOVERY' : isSignUp ? 'GET STARTED' : 'WELCOME BACK'}</span><h2>{isReset ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to your workspace'}</h2><p className="auth-description">{isReset ? 'We’ll send a secure reset link to your email.' : isSignUp ? 'Create an account to set up your secure workspace.' : 'Enter your credentials to continue to TrustChain AI.'}</p>
+      <span className="auth-eyebrow">{isReset ? 'ACCOUNT RECOVERY' : isSignUp ? 'GET STARTED' : 'WELCOME BACK'}</span><h2>{isPasswordUpdate ? 'Choose a new password' : isReset ? 'Reset your password' : isSignUp ? 'Create your account' : 'Sign in to your workspace'}</h2><p className="auth-description">{isPasswordUpdate ? 'Choose a new password for your account.' : isReset ? 'We’ll send a secure reset link to your email.' : isSignUp ? 'Create an account to set up your secure workspace.' : 'Enter your credentials to continue to TrustChain AI.'}</p>
       {!connected && !isReset && <div className="auth-connection"><AlertTriangle size={15} /><span>Supabase is not connected. Authentication is unavailable until configured.</span></div>}
       {error && <div className="form-message error" role="alert"><AlertTriangle size={15} />{error}</div>}
       {success && <div className="form-message success" role="status"><Check size={15} />{success}</div>}
       <form className="auth-form" onSubmit={(event) => void submit(event)}>
         {isSignUp && <label>Full name<input required name="fullName" autoComplete="name" placeholder="Your name" /></label>}
-        <label>Email address<input required type="email" name="email" autoComplete="email" placeholder="name@company.com" /></label>
-        {!isReset && <label>Password{!isSignUp && <Link to="/reset-password" className="form-link">Forgot password?</Link>}<input required type="password" name="password" minLength={8} autoComplete={isSignUp ? 'new-password' : 'current-password'} placeholder={isSignUp ? 'At least 8 characters' : 'Enter your password'} /></label>}
-        <button className="button button-primary auth-submit" disabled={!connected || busy}>{busy ? <span className="spinner small" /> : null}{isReset ? 'Send reset link' : isSignUp ? 'Create account' : 'Sign in'}<ArrowRight size={16} /></button>
+        {!isPasswordUpdate && <label>Email address<input required type="email" name="email" autoComplete="email" placeholder="name@company.com" /></label>}
+        {(!isReset || isPasswordUpdate) && <label>{isPasswordUpdate ? 'New password' : 'Password'}{!isSignUp && !isReset && <Link to="/reset-password" className="form-link">Forgot password?</Link>}<input required type="password" name="password" minLength={8} autoComplete={isSignUp || isPasswordUpdate ? 'new-password' : 'current-password'} placeholder={isSignUp || isPasswordUpdate ? 'At least 8 characters' : 'Enter your password'} /></label>}
+        {isPasswordUpdate && <label>Confirm new password<input required type="password" name="confirmPassword" minLength={8} autoComplete="new-password" placeholder="Re-enter your new password" /></label>}
+        <button className="button button-primary auth-submit" disabled={!connected || busy}>{busy ? <span className="spinner small" /> : null}{isPasswordUpdate ? 'Update password' : isReset ? 'Send reset link' : isSignUp ? 'Create account' : 'Sign in'}<ArrowRight size={16} /></button>
       </form>
       {!isReset && <p className="auth-switch">{isSignUp ? 'Already have an account?' : 'New to TrustChain AI?'} <Link to={isSignUp ? '/sign-in' : '/sign-up'}>{isSignUp ? 'Sign in' : 'Create account'}</Link></p>}
-      {isReset && <p className="auth-switch"><Link to="/sign-in">Back to sign in</Link></p>}
+      {isReset && !isPasswordUpdate && <p className="auth-switch"><Link to="/sign-in">Back to sign in</Link></p>}
       {import.meta.env.DEV && <div className="preview-box"><span><Activity size={15} /> Development preview</span><p>Explore the interface with clearly labelled illustrative data. No authentication or database writes are simulated.</p><button type="button" onClick={() => navigate('/?demo=1')}>Preview dashboard <ArrowRight size={14} /></button></div>}
     </div><div className="auth-legal"><LockKeyhole size={13} /> Your data is protected by organisation-level access controls.</div></section></div>
 }
